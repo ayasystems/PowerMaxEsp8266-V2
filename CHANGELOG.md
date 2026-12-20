@@ -20,11 +20,13 @@ Comparativa entre el repositorio original (`ayasystems/PowerMaxEsp8266`, commit 
   - Nuevo campo booleano `ha_active` en `powermax/zoneN` (contacto abierto, o movimiento en los últimos 120 s) y campo entero nativo `battery` (`0` = batería baja, `90` = OK) para que Domoticz rellene directamente la columna nativa `BatteryLevel` de cada zona sin sensores `zoneN_battery` adicionales (en modo Domoticz se borran los topics de discovery retenidos heredados `zoneN_battery`).
 - Diagnóstico MQTT: añadidos `heapFreePct` (% de heap libre respecto al heap tras el arranque), `heapFrag` (% de fragmentación del heap), `wifiSignalPct` (0–100 %, sin "RSSI" en la clave) y `resetReason` a `powermax/stat` y al Auto-Discovery (en modo Domoticz `wifi_signal` en % sustituye a `wifi_rssi` en dBm y borra la configuración retenida de `wifi_rssi`; en modo Home Assistant se mantiene `wifi_rssi` en dBm y se borra `wifi_signal`).
 - Documentación: añadidos badge de Domoticz MQTT Auto-Discovery, entrada en la tabla de funciones, subsección dedicada y tabla de topics MQTT actualizada en `README.md` y `README.es.md`.
+- Repositorio: nuevo workflow `.github/workflows/ci.yml` que compila `nodemcuv2` y `d1_mini` en cada push/PR a `main` (con badge CI en los README), historial separado en `CHANGELOG.md` (español) y `CHANGELOG_EN.md` (inglés) enlazados desde los README, y captura de Domoticz en `docs/screenshots/domoticz-switches.png`.
 
 ### Cambiado
 - El botón "Buscar actualizaciones" consulta siempre GitHub en directo y refresca la caché de 24 h.
 - El Auto-Discovery de HA/Domoticz no puede publicarse nunca antes de analizar la EEPROM de la central (`pm.isConfigParsed()`): el mensaje de nacimiento retenido `<prefix>/status` "online" ya no adelanta el discovery, y el discovery escalonado tiene una protección estricta.
 - Etiquetas de control de alarma en español: "Armado parcial", "Armado total" y "Desarmar".
+- Enlace de donación PayPal (`paypal.me/ayasystems`): `.github/FUNDING.yml` (botón Sponsor), badge y aviso en ambos README, barra superior en el Web Flasher y barra discreta bajo la cabecera del dashboard traducida a los 8 idiomas.
 - Versión de firmware actualizada a `2.1.2`.
 
 ## [2.1.1] - 2026-12-20

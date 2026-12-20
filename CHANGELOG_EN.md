@@ -20,11 +20,13 @@ Comparison between the original repository (`ayasystems/PowerMaxEsp8266`, commit
   - New boolean field `ha_active` in `powermax/zoneN` (open contact, or motion within the last 120 s) and native integer `battery` field (`0` = low battery, `90` = OK) so Domoticz populates each zone's native `BatteryLevel` column directly without extra `zoneN_battery` sensors (legacy retained `zoneN_battery` discovery topics are cleared in Domoticz mode).
 - MQTT diagnostics: added `heapFreePct` (free heap % relative to post-boot heap), `heapFrag` (heap fragmentation %), `wifiSignalPct` (0–100 %, no "RSSI" in key) and `resetReason` to `powermax/stat` and Auto-Discovery (in Domoticz mode `wifi_signal` % replaces `wifi_rssi` dBm and clears the retained `wifi_rssi` config; in Home Assistant mode `wifi_rssi` dBm is kept and `wifi_signal` is cleared).
 - Docs: added Domoticz MQTT Auto-Discovery badge, feature table entry, dedicated subsection and updated MQTT topics table in `README.md` and `README.es.md`.
+- Repository: new `.github/workflows/ci.yml` workflow building `nodemcuv2` and `d1_mini` on every push/PR to `main` (with CI badge in the READMEs), changelog split into `CHANGELOG.md` (Spanish) and `CHANGELOG_EN.md` (English) linked from the READMEs, and Domoticz screenshot in `docs/screenshots/domoticz-switches.png`.
 
 ### Changed
 - The "Check for updates" button always queries GitHub live and refreshes the 24 h cache.
 - HA/Domoticz Auto-Discovery can never be published before the panel EEPROM is parsed (`pm.isConfigParsed()`): the retained `<prefix>/status` "online" birth message no longer starts discovery early, and staggered discovery has a hard guard.
 - Spanish alarm control labels: "Armado parcial", "Armado total" and "Desarmar".
+- PayPal donation link (`paypal.me/ayasystems`): `.github/FUNDING.yml` (Sponsor button), badge and callout in both READMEs, top bar on the Web Flasher and an unobtrusive bar below the dashboard header translated into all 8 languages.
 - Firmware version bumped to `2.1.2`.
 
 ## [2.1.1] - 2026-12-20

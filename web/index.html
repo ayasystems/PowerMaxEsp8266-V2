@@ -172,6 +172,7 @@ button[data-tab="system"]{position:relative}
   .g2,.g3,.g4,.kv-list,.actions{grid-template-columns:1fr}
   nav button{padding:8px 11px;font-size:.8rem}
 }
+.donate-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:-4px 0 14px;padding:9px 14px;border:1px solid var(--info-bd);border-radius:var(--radius);background:linear-gradient(90deg,rgba(0,69,124,.28),rgba(59,130,246,.10));font-size:.84rem;color:var(--muted)}.donate-bar b{color:var(--text)}.donate-bar a{flex:none;background:#ffc439;color:#111;font-weight:700;font-size:.8rem;text-decoration:none;border-radius:999px;padding:5px 14px}.donate-bar a:hover{filter:brightness(1.07)}@media(max-width:640px){.donate-bar{justify-content:center;text-align:center;font-size:.78rem}}
 .site-foot{margin-top:22px;padding:14px 8px 4px;border-top:1px solid rgba(148,163,184,.18);text-align:center;font-size:.8rem;color:var(--muted);line-height:1.6}.site-foot a{color:inherit;font-weight:600;text-decoration:none}.site-foot a:hover{color:var(--text);text-decoration:underline}
 </style>
 </head>
@@ -198,6 +199,8 @@ button[data-tab="system"]{position:relative}
       <select id="langSel" class="lang-sel" aria-label="Language" style="display:none"></select>
     </div>
   </header>
+
+  <div class="donate-bar"><span>💙 <b data-i18n="donate_title">Does this project give your PowerMax a new life?</b> <span data-i18n="donate_text">A small PayPal donation helps a lot to keep developing and maintaining it.</span></span><a href="https://paypal.me/ayasystems" target="_blank" rel="noopener noreferrer" data-i18n="donate_btn">❤️ Donate</a></div>
 
   <nav id="tabs">
     <button class="active" data-tab="panel">

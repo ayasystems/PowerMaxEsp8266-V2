@@ -114,5 +114,8 @@
   "upd_release_link": "GitHub Sürümünü Gör",
   "upd_open_ota": "Web OTA Aç (/update)",
   "upd_no_release": "GitHub'a ulaşılamadı veya henüz bir sürüm yok.",
-  "footer_star": "Beğendiniz mi? Teşekkür olarak depoya bir ⭐ yıldız verin!"
+  "footer_star": "Beğendiniz mi? Teşekkür olarak depoya bir ⭐ yıldız verin!",
+  "donate_title": "Bu proje PowerMax panelinize yeni bir hayat mı verdi?",
+  "donate_text": "PayPal ile küçük bir bağış, projeyi geliştirmeye ve sürdürmeye çok yardımcı olur.",
+  "donate_btn": "❤️ Bağış Yap"
 }

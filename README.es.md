@@ -1,19 +1,22 @@
 <div align="center">
 
-[🇬🇧 English](README.md) | 🇪🇸 **Español**
+[🇬🇧 English](README.md) | 🇪🇸 **Español** · 📝 [Historial de cambios](CHANGELOG.md)
 
 # 🛡️ PowerMaxEsp8266 V2
 
 **Gateway Wi-Fi, MQTT y Home Assistant moderno para centrales de alarma Visonic PowerMax / PowerMaster sobre ESP8266**
 
 [![Release](https://img.shields.io/github/v/release/ayasystems/PowerMaxEsp8266-V2?style=flat-square&logo=github&color=2563eb)](https://github.com/ayasystems/PowerMaxEsp8266-V2/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/ayasystems/PowerMaxEsp8266-V2/release.yml?style=flat-square&logo=githubactions&label=CI%20Build)](https://github.com/ayasystems/PowerMaxEsp8266-V2/actions)
+[![CI](https://github.com/ayasystems/PowerMaxEsp8266-V2/actions/workflows/ci.yml/badge.svg)](https://github.com/ayasystems/PowerMaxEsp8266-V2/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-10b981?style=flat-square)](LICENSE)
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-espressif8266-f59e0b?style=flat-square&logo=platformio)](platformio.ini)
 [![ESP8266](https://img.shields.io/badge/ESP8266-NodeMCU%20%7C%20D1%20Mini-0ea5e9?style=flat-square&logo=espressif)](#hardware-y-conexionado)
 [![Languages](https://img.shields.io/badge/Idiomas-8%20Incluidos-8b5cf6?style=flat-square)](#8-idiomas-incluidos-y-cómo-contribuir-traducciones)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT%20Auto--Discovery-41bdf5?style=flat-square&logo=homeassistant)](#home-assistant-y-mqtt)
 [![Domoticz](https://img.shields.io/badge/Domoticz-MQTT%20Auto--Discovery-22c55e?style=flat-square)](#domoticz-mqtt-auto-discovery)
+[![Donar con PayPal](https://img.shields.io/badge/Donar-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/ayasystems)
+
+> 💙 **¿Este proyecto le ha dado una nueva vida a tu PowerMax?** Lo desarrollo y mantengo en mi tiempo libre: si de verdad te aporta valor, un pequeño donativo por **[PayPal → paypal.me/ayasystems](https://paypal.me/ayasystems)** ayuda muchísimo a seguir mejorándolo y manteniéndolo. ¡Gracias! 🙏
 
 <br>
 
@@ -264,6 +267,8 @@ En cuanto se conecta a tu broker, **Home Assistant MQTT Auto-Discovery** crea au
 También es 100 % compatible con **Domoticz**, **Node-RED**, **OpenHAB** o flujos de alertas por **Telegram**.
 
 ### Domoticz MQTT Auto-Discovery
+
+<p align="center"><a href="docs/screenshots/domoticz-switches.png"><img src="docs/screenshots/domoticz-switches.png" alt="Pestaña Interruptores de Domoticz con zonas PowerMax, selector DISARM/ARMHOME/ARMAWAY y aviso de batería baja" width="100%"></a></p>
 
 Activa la casilla opcional **Modo compatibilidad Domoticz** en `/mqttconfig` (desactivada por defecto para mantener limpio el descubrimiento nativo de Home Assistant 2025/2026). Al activarla, el auto-discovery se adapta automáticamente al hardware `MQTTAutoDiscover` de Domoticz:
 

@@ -114,5 +114,8 @@
   "upd_release_link": "Zobacz wydanie na GitHub",
   "upd_open_ota": "Otwórz Web OTA (/update)",
   "upd_no_release": "Nie udało się połączyć z GitHub lub brak wydań.",
-  "footer_star": "Podoba Ci się? Daj repozytorium ⭐ gwiazdkę w podziękowaniu!"
+  "footer_star": "Podoba Ci się? Daj repozytorium ⭐ gwiazdkę w podziękowaniu!",
+  "donate_title": "Ten projekt dał Twojej centrali PowerMax nowe życie?",
+  "donate_text": "Mała darowizna przez PayPal bardzo pomaga w dalszym rozwoju i utrzymaniu.",
+  "donate_btn": "❤️ Wesprzyj"
 }

@@ -114,5 +114,8 @@
   "upd_release_link": "Ver Release en GitHub",
   "upd_open_ota": "Abrir Web OTA (/update)",
   "upd_no_release": "No se pudo consultar GitHub o aún no hay release publicada.",
-  "footer_star": "¿Te resulta útil? ¡Dale una ⭐ estrella al repo como agradecimiento!"
+  "footer_star": "¿Te resulta útil? ¡Dale una ⭐ estrella al repo como agradecimiento!",
+  "donate_title": "¿Este proyecto le ha dado una nueva vida a tu PowerMax?",
+  "donate_text": "Un pequeño donativo por PayPal ayuda muchísimo a seguir desarrollándolo y manteniéndolo.",
+  "donate_btn": "❤️ Donar"
 }
