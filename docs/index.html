@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PowerMaxEsp8266 V2 · Web Flasher</title>
+<!-- Author: EA4GKQ (ÁNGEL) · Co-author: GROK · 2026-12-20 -->
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#0f1419;--card:#1a2129;--bd:#2a3440;--fg:#e6edf3;--mut:#8b98a5;--acc:#2f81f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px 20px;border-bottom:1px solid var(--bd);background:#131a21}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:var(--mut)}
+main{max-width:760px;margin:0 auto;padding:20px}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px 20px;margin:16px 0}
+h2{font-size:17px;margin:0 0 10px}select{background:#0f1419;color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:15px;width:100%}
+a{color:var(--acc)}code{background:#0f1419;padding:1px 6px;border-radius:5px}ol li{margin:4px 0}
+button.inst{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer;margin-top:14px}
+.warn{color:#d29922}footer{text-align:center;color:var(--mut);font-size:13px;padding:24px}
+</style></head><body>
+<header><h1>🛡️ PowerMaxEsp8266 V2 — Web Flasher</h1><p>Instala el firmware en tu ESP8266 desde el navegador · Install the firmware from your browser</p></header>
+<main>
+<div class="card"><h2>1. Placa / Board</h2>
+<select id="board"><option value="manifest-nodemcuv2.json">NodeMCU v2 (ESP-12E)</option><option value="manifest-d1mini.json">Wemos D1 Mini</option></select>
+<esp-web-install-button id="installer" manifest="manifest-nodemcuv2.json">
+<button slot="activate" class="inst">⚡ Instalar / Install</button>
+<span slot="unsupported" class="warn">Tu navegador no soporta Web Serial. Usa Chrome o Edge de escritorio. · Use desktop Chrome or Edge.</span>
+<span slot="not-allowed" class="warn">Abre esta página por HTTPS. · Open this page over HTTPS.</span>
+</esp-web-install-button></div>
+<div class="card"><h2>2. Instrucciones / Instructions</h2><ol>
+<li>Usa <b>Chrome</b> o <b>Edge</b> de escritorio y conecta la placa por <b>USB</b> (cable de datos).</li>
+<li>Si no aparece el puerto, instala el driver <b>CH340</b> (la mayoría de NodeMCU/D1 Mini) o <b>CP2102</b>.</li>
+<li>Pulsa <b>Instalar</b>, elige el puerto y espera a que termine.</li>
+<li>Tras flashear, conéctate a la Wi-Fi de <b>WiFiManager</b> que crea la placa y configura tu Wi-Fi y MQTT.</li>
+<li>Actualizaciones posteriores: descarga el <code>.bin</code> de Releases y súbelo desde <code>/update</code> en la web de la placa.</li>
+</ol><p style="color:var(--mut)">EN: desktop Chrome/Edge over USB · CH340/CP2102 driver if no port shows · after flashing join the WiFiManager AP to set Wi-Fi &amp; MQTT.</p></div>
+<div class="card"><h2>3. Enlaces / Links</h2><p><a href="https://github.com/ayasystems/powerMaxESP8266_V2">Repositorio GitHub</a> · <a href="https://github.com/ayasystems/powerMaxESP8266_V2/releases">Releases</a></p></div>
+</main>
+<footer>Autor: EA4GKQ (ÁNGEL) · Coautor: GROK · GPL-3.0</footer>
+<script>document.getElementById('board').addEventListener('change',e=>document.getElementById('installer').setAttribute('manifest',e.target.value));</script>
+</body></html>

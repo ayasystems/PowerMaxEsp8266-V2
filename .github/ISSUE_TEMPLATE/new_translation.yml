@@ -1,0 +1,32 @@
+name: "🌍 Nueva traducción / New translation"
+description: Propón un idioma nuevo para la web / Propose a new Web UI language
+labels: [i18n]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Idioma / Language name
+      placeholder: "Français"
+    validations:
+      required: true
+  - type: input
+    id: iso
+    attributes:
+      label: Código ISO / ISO code
+      description: "Nombre del fichero en web/i18n/ (ej. fr, pt-BR)"
+      placeholder: "fr"
+    validations:
+      required: true
+  - type: checkboxes
+    id: parity
+    attributes:
+      label: Comprobaciones / Checks
+      options:
+        - label: "Mi web/i18n/<code>.json tiene exactamente las mismas claves que web/i18n/en.json"
+          required: true
+        - label: "python3 tools/build_webui.py --lang all termina sin errores"
+          required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notas / Notes

@@ -1,0 +1,44 @@
+name: "🐞 Bug report"
+description: Informa de un fallo / Report a bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Gracias por reportar / Thanks for reporting! No pegues contraseñas ni datos personales / Do not paste passwords."
+  - type: input
+    id: panel
+    attributes:
+      label: Modelo de central PowerMax / Panel model
+      placeholder: "PowerMax Pro, PowerMax Complete, PowerMax+..."
+    validations:
+      required: true
+  - type: dropdown
+    id: board
+    attributes:
+      label: Placa / Board
+      options: [NodeMCU v2, Wemos D1 Mini, Otra / Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de firmware / Firmware version
+      placeholder: "v2.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: sysinfo
+    attributes:
+      label: "Salida de /sysinfo (JSON)"
+      render: json
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del problema / Problem description
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir / Steps to reproduce
+      placeholder: "1. ...  2. ...  3. ..."

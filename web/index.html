@@ -1,0 +1,816 @@
+<!--
+  PowerMaxEsp8266 (PlatformIO v2.1.0-pio) - Web Dashboard
+  Author: EA4GKQ (ÁNGEL)
+  Co-author: GROK
+  Rebuild & adaptation date: 2026-12-20
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PowerMax · MQTT Gateway</title>
+<style>
+:root{
+  --bg:#090e1a;--bg2:#0f172a;--card:#131c31;--card2:#18233c;--border:#23314d;
+  --text:#e2e8f0;--muted:#94a3b8;--dim:#64748b;
+  --ok:#10b981;--ok-bg:rgba(16,185,129,.14);--ok-bd:rgba(16,185,129,.35);
+  --warn:#f59e0b;--warn-bg:rgba(245,158,11,.14);--warn-bd:rgba(245,158,11,.38);
+  --err:#ef4444;--err-bg:rgba(239,68,68,.15);--err-bd:rgba(239,68,68,.4);
+  --info:#38bdf8;--info-bg:rgba(56,189,248,.14);--info-bd:rgba(56,189,248,.35);
+  --accent:#3b82f6;--radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
+  background:radial-gradient(1200px 600px at 10% -10%,#172554 0%,transparent 55%),var(--bg);
+  color:var(--text);min-height:100vh;line-height:1.45;-webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1200px;margin:0 auto;padding:18px 16px 40px}
+header{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
+  padding:16px 20px;background:rgba(19,28,49,.88);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-ico{
+  width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;flex-shrink:0;
+  box-shadow:0 6px 18px rgba(37,99,235,.35);
+}
+.brand h1{font-size:1.12rem;font-weight:700;letter-spacing:-.01em}
+.brand small{display:block;font-size:.78rem;color:var(--muted)}
+.hdr-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+  font-size:.78rem;font-weight:600;border:1px solid var(--border);background:var(--card2);color:var(--text);
+}
+.pill.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:#6ee7b7}
+.pill.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:#fcd34d}
+.pill.err{background:var(--err-bg);border-color:var(--err-bd);color:#fca5a5}
+.pill.info{background:var(--info-bg);border-color:var(--info-bd);color:#7dd3fc}
+.lang-sel{
+  padding:5px 10px;border-radius:999px;font-size:.76rem;font-weight:600;
+  border:1px solid var(--border);background:var(--card2);color:var(--text);cursor:pointer;outline:none;
+}
+.lang-sel:hover{border-color:#38bdf8}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.pulse{animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.85)}}
+nav{
+  display:flex;gap:6px;overflow-x:auto;padding:5px;margin-bottom:18px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+}
+nav button{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border:0;
+  border-radius:9px;background:transparent;color:var(--muted);font-size:.86rem;font-weight:600;
+  cursor:pointer;transition:.15s;white-space:nowrap;
+}
+nav button:hover{color:var(--text);background:rgba(255,255,255,.04)}
+nav button.active{background:var(--card2);color:#fff;box-shadow:inset 0 0 0 1px var(--border)}
+.badge-cnt{
+  background:var(--err);color:#fff;font-size:.7rem;padding:1px 6px;border-radius:999px;font-weight:700;
+}
+.tab{display:none}.tab.active{display:block}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;
+}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-title{font-size:.92rem;font-weight:700;color:#f1f5f9;display:flex;align-items:center;gap:8px}
+.kpi-lbl{font-size:.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi-val{font-size:1.35rem;font-weight:700;margin-top:4px;color:#fff}
+.kpi-sub{font-size:.78rem;color:var(--dim);margin-top:2px}
+.banner{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-radius:12px;border:1px solid var(--warn-bd);background:var(--warn-bg);
+  margin-bottom:14px;color:#fde68a;
+}
+.banner.err{border-color:var(--err-bd);background:var(--err-bg);color:#fecaca}
+.banner h3{font-size:.92rem;margin-bottom:3px;display:flex;align-items:center;gap:7px}
+.banner p{font-size:.82rem;opacity:.92}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;
+  border-radius:11px;border:1px solid var(--border);background:var(--card2);color:#fff;
+  font-size:.88rem;font-weight:600;cursor:pointer;transition:.15s;text-decoration:none;
+}
+.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-home{background:linear-gradient(135deg,#b45309,#d97706);border-color:rgba(251,191,36,.4)}
+.btn-away{background:linear-gradient(135deg,#b91c1c,#dc2626);border-color:rgba(248,113,113,.4)}
+.btn-disarm{background:linear-gradient(135deg,#047857,#059669);border-color:rgba(52,211,153,.4)}
+.btn-primary{background:linear-gradient(135deg,#1d4ed8,#2563eb);border-color:rgba(96,165,250,.4)}
+.btn-danger{background:rgba(239,68,68,.16);border-color:var(--err-bd);color:#fca5a5}
+.btn-sm{padding:7px 11px;font-size:.8rem;border-radius:9px}
+.zone-card{
+  background:var(--card);border:1px solid var(--border);border-radius:13px;padding:14px;
+  display:flex;flex-direction:column;gap:10px;transition:.15s;
+}
+.zone-card.open{border-color:var(--warn-bd);box-shadow:0 0 0 1px rgba(245,158,11,.15)}
+.zone-card.alert{border-color:var(--err-bd);box-shadow:0 0 0 1px rgba(239,68,68,.2)}
+.zone-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.zone-name{font-weight:700;font-size:.95rem;color:#fff}
+.zone-meta{font-size:.76rem;color:var(--muted)}
+.zone-badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.zone-foot{
+  display:flex;align-items:center;justify-content:space-between;padding-top:8px;
+  border-top:1px solid rgba(255,255,255,.06);font-size:.76rem;color:var(--muted);
+}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+th{font-size:.73rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+tr:hover td{background:rgba(255,255,255,.02)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem}
+.kv-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kv{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.kv span{display:block;font-size:.73rem;color:var(--muted)}
+.kv strong{display:block;font-size:.88rem;color:#f8fafc;margin-top:2px;word-break:break-all}
+.trouble-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 12px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);
+  margin-bottom:8px;font-size:.84rem;
+}
+.trouble-item.sev-err{border-left:3px solid var(--err)}
+.trouble-item.sev-warn{border-left:3px solid var(--warn)}
+.upd-box{
+  margin-top:12px;padding:12px 14px;border-radius:11px;border:1px solid var(--border);
+  background:var(--bg2);font-size:.84rem;display:none;
+}
+.upd-box.show{display:block}
+.upd-box.new{border-color:var(--info-bd);background:var(--info-bg);color:#e0f2fe}
+.upd-box.ok{border-color:var(--ok-bd);background:var(--ok-bg);color:#d1fae5}
+.upd-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.empty{text-align:center;padding:26px 14px;color:var(--muted);font-size:.86rem}
+.toast{
+  position:fixed;bottom:18px;right:18px;z-index:99;padding:11px 16px;border-radius:11px;
+  background:#0f172a;border:1px solid var(--border);color:#fff;font-size:.84rem;font-weight:600;
+  box-shadow:0 12px 30px rgba(0,0,0,.45);opacity:0;transform:translateY(10px);
+  pointer-events:none;transition:.2s;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+.ico{width:16px;height:16px;display:inline-block;vertical-align:-3px;flex-shrink:0}
+.ico-lg{width:22px;height:22px}
+.switch{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;color:var(--muted);cursor:pointer}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .wrap{padding:12px 10px 30px}
+  header{padding:13px 14px}
+  .g2,.g3,.g4,.kv-list,.actions{grid-template-columns:1fr}
+  nav button{padding:8px 11px;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="brand-ico">
+        <svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div>
+        <h1 id="hdrTitle">PowerMax · MQTT Gateway</h1>
+        <small id="hdrSub" data-i18n="hdr_sub_init">Loading panel status...</small>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span id="pillState" class="pill ok"><span class="dot"></span><span id="txtState">---</span></span>
+      <span id="pillTrouble" class="pill warn" style="display:none">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span data-i18n="trouble_pill">Active trouble</span>
+      </span>
+      <span id="pillConn" class="pill info"><span class="dot pulse"></span><span id="txtConn">Online</span></span>
+      <span id="pillFw" class="pill">v2.1</span>
+      <select id="langSel" class="lang-sel" aria-label="Language" style="display:none"></select>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button class="active" data-tab="panel">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      <span data-i18n="tab_panel">Panel</span>
+    </button>
+    <button data-tab="zones">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span data-i18n="tab_zones">Zones</span> <span id="tabZoneCnt" class="pill" style="padding:1px 7px;font-size:.7rem">0</span>
+    </button>
+    <button data-tab="events">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span data-i18n="tab_events">Errors &amp; Events</span> <span id="tabErrCnt" class="badge-cnt" style="display:none">0</span>
+    </button>
+    <button data-tab="log">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      <span data-i18n="tab_log">Log</span>
+    </button>
+    <button data-tab="system">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span data-i18n="tab_system">System</span>
+    </button>
+  </nav>
+
+  <!-- TAB: PANEL -->
+  <section id="tab-panel" class="tab active">
+    <div id="troubleBanner" class="banner" style="display:none">
+      <div>
+        <h3>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span data-i18n="banner_title">Panel trouble notice</span>
+        </h3>
+        <p id="troubleBannerTxt" data-i18n="banner_default">PowerMax panel reports an active trouble.</p>
+      </div>
+      <button class="btn btn-sm" onclick="switchTab('events')" data-i18n="btn_detail">View details</button>
+    </div>
+
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="card">
+        <div class="kpi-lbl" data-i18n="kpi_stat">Panel State</div>
+        <div class="kpi-val" id="kpiStat">---</div>
+        <div class="kpi-sub" id="kpiReady">--</div>
+      </div>
+      <div class="card">
+        <div class="kpi-lbl" data-i18n="kpi_zones">Enrolled Zones</div>
+        <div class="kpi-val" id="kpiZones">0</div>
+        <div class="kpi-sub" id="kpiOpen">--</div>
+      </div>
+      <div class="card">
+        <div class="kpi-lbl" data-i18n="kpi_mqtt">MQTT Broker</div>
+        <div class="kpi-val" id="kpiMqtt">---</div>
+        <div class="kpi-sub" id="kpiMqttSub">---</div>
+      </div>
+      <div class="card">
+        <div class="kpi-lbl" data-i18n="kpi_wifi">Wi-Fi / Heap</div>
+        <div class="kpi-val" id="kpiWifi">-- dBm</div>
+        <div class="kpi-sub" id="kpiHeap">Heap: -- KB</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hdr">
+        <div class="card-title" data-i18n="ctrl_title">Quick alarm control</div>
+        <button class="btn btn-sm" onclick="refreshAll(true)">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span data-i18n="btn_refresh">Refresh</span>
+        </button>
+      </div>
+      <div class="actions">
+        <button class="btn btn-home" onclick="sendCmd('/armhome',t('btn_arm_home'))">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span data-i18n="btn_arm_home">Arm Home</span>
+        </button>
+        <button class="btn btn-away" onclick="sendCmd('/armaway',t('btn_arm_away'))">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span data-i18n="btn_arm_away">Arm Away</span>
+        </button>
+        <button class="btn btn-disarm" onclick="sendCmd('/disarm',t('btn_disarm'))">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          <span data-i18n="btn_disarm">Disarm</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title" data-i18n="zones_summary">Zones summary</div>
+        <button class="btn btn-sm" onclick="switchTab('zones')" data-i18n="btn_view_all">View all</button>
+      </div>
+      <div id="panelZonesGrid" class="grid g3"></div>
+    </div>
+  </section>
+
+  <!-- TAB: ZONES -->
+  <section id="tab-zones" class="tab">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title" data-i18n="zones_title">Enrolled sensors &amp; zones</div>
+        <button class="btn btn-sm" onclick="refreshAll(true)" data-i18n="btn_reload">Reload</button>
+      </div>
+      <div id="zonesGrid" class="grid g3"></div>
+    </div>
+  </section>
+
+  <!-- TAB: ERRORS & EVENTS -->
+  <section id="tab-events" class="tab">
+    <div class="grid g2" style="margin-bottom:14px">
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span data-i18n="err_active_title">Active Troubles &amp; Errors</span>
+          </div>
+          <span id="errActivePill" class="pill ok" data-i18n="err_none_pill">No troubles</span>
+        </div>
+        <div id="activeTroublesList"><div class="empty" data-i18n="err_loading">Loading trouble status...</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title" data-i18n="hist_title">Captured trouble history</div>
+          <span class="kpi-sub" data-i18n="hist_sub">AC · RF Jamming · Line · Battery · Tamper</span>
+        </div>
+        <div id="troubleHistoryList"><div class="empty" data-i18n="hist_empty">No incidents recorded since boot.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr" style="flex-wrap:wrap">
+        <div>
+          <div class="card-title" data-i18n="evlog_title">PowerMax Panel Event Log</div>
+          <div class="kpi-sub" id="eventLogMeta" data-i18n="evlog_hint">Click «Read panel log» to request history over PowerLink.</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btnFetchEvents" class="btn btn-primary btn-sm" onclick="fetchPanelEventLog()">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="btn_fetch_events">Read panel log</span>
+          </button>
+          <button class="btn btn-sm" onclick="loadEvents()" data-i18n="btn_reload">Reload</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th data-i18n="col_datetime">Date / Time</th><th data-i18n="col_source">Source / Zone</th><th data-i18n="col_event">Event</th></tr></thead>
+          <tbody id="eventLogBody"><tr><td colspan="4" class="empty" data-i18n="evlog_empty">Panel event log has not been downloaded yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: LOG -->
+  <section id="tab-log" class="tab">
+    <div class="card">
+      <div class="card-hdr" style="flex-wrap:wrap">
+        <div class="card-title" data-i18n="log_title">ESP8266 Gateway Internal Log</div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <label class="switch"><input type="checkbox" id="chkLogAuto" checked> <span data-i18n="log_auto">Auto-refresh (5s)</span></label>
+          <button class="btn btn-sm" onclick="loadLog()" data-i18n="btn_reload">Reload</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:160px" data-i18n="col_time">Time</th><th data-i18n="col_msg">Message</th></tr></thead>
+          <tbody id="logBody"><tr><td colspan="2" class="empty" data-i18n="log_loading">Loading log...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: SYSTEM & OTA -->
+  <section id="tab-system" class="tab">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hdr">
+        <div class="card-title" data-i18n="sys_title">System diagnostics</div>
+        <button class="btn btn-sm" onclick="loadSysInfo()" data-i18n="btn_refresh">Refresh</button>
+      </div>
+      <div id="sysKv" class="kv-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title" data-i18n="maint_title">Maintenance &amp; OTA Update</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <a class="btn btn-primary" href="/update">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span data-i18n="btn_ota">Update Firmware (Web OTA /update)</span>
+        </a>
+        <button id="btnCheckUpd" class="btn" onclick="checkUpdates()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span data-i18n="btn_check_upd">Check for updates</span>
+        </button>
+        <a class="btn" href="/mqttconfig" data-i18n="btn_mqtt_cfg">MQTT Settings</a>
+        <button class="btn" onclick="sendCmd('/time',t('btn_sync_time'))" data-i18n="btn_sync_time">Sync panel clock</button>
+        <button class="btn btn-danger" onclick="confirmReboot()" data-i18n="btn_reboot">Reboot ESP8266</button>
+      </div>
+      <div id="updBox" class="upd-box"></div>
+    </div>
+  </section>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const I18N = /*__I18N_BUNDLE__*/{};
+const $ = id => document.getElementById(id);
+const LANGS = Object.keys(I18N);
+let currentLang = 'en';
+let currentTab = 'panel';
+let lastStatus = null, lastSys = null, lastEvents = null, isOnline = true;
+
+function pickInitialLang(){
+  if(!LANGS.length) return 'en';
+  try{
+    const saved = localStorage.getItem('pm_lang');
+    if(saved && I18N[saved]) return saved;
+  }catch(e){}
+  const nav = (navigator.language || 'en').toLowerCase();
+  const exact = LANGS.find(l => l.toLowerCase() === nav);
+  if(exact) return exact;
+  const pfx = nav.split('-')[0];
+  const byPfx = LANGS.find(l => l.toLowerCase().split('-')[0] === pfx);
+  if(byPfx) return byPfx;
+  return I18N.en ? 'en' : LANGS[0];
+}
+
+function t(k, vars){
+  const dict = I18N[currentLang] || I18N.en || {};
+  let s = dict[k] ?? (I18N.en && I18N.en[k]) ?? k;
+  if(vars){
+    for(const [vk, vv] of Object.entries(vars)) s = s.replaceAll('{'+vk+'}', String(vv));
+  }
+  return s;
+}
+
+function applyI18n(){
+  document.documentElement.lang = currentLang;
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.dataset.i18n;
+    if(k) el.textContent = t(k);
+  });
+  $('txtConn').textContent = isOnline ? t('online') : t('offline');
+  if(lastStatus) renderStatus(lastStatus);
+  if(lastSys) renderSysInfo(lastSys);
+  if(lastEvents) renderEvents(lastEvents);
+}
+
+function initLangSelector(){
+  currentLang = pickInitialLang();
+  const sel = $('langSel');
+  if(LANGS.length > 1){
+    sel.innerHTML = LANGS.map(c => '<option value="'+esc(c)+'">'+esc((I18N[c] && I18N[c]._name) || c.toUpperCase())+'</option>').join('');
+    sel.value = currentLang;
+    sel.style.display = 'inline-block';
+    sel.addEventListener('change', () => {
+      currentLang = sel.value;
+      try{ localStorage.setItem('pm_lang', currentLang); }catch(e){}
+      applyI18n();
+    });
+  }
+  applyI18n();
+}
+
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showToast(msg){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function switchTab(name){
+  currentTab = name;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  if(name === 'events') loadEvents();
+  if(name === 'log') loadLog();
+  if(name === 'system') loadSysInfo();
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+function fmtAge(sec){
+  if(sec == null || sec < 0 || sec > 31536000) return '—';
+  if(sec < 60) return sec + 's';
+  if(sec < 3600) return Math.floor(sec/60) + 'm ' + (sec%60) + 's';
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60);
+  if(h < 24) return h + 'h ' + m + 'm';
+  return Math.floor(h/24) + 'd ' + (h%24) + 'h';
+}
+
+function fmtUptime(s){
+  s = Number(s||0);
+  const d = Math.floor(s/86400); s %= 86400;
+  const h = Math.floor(s/3600); s %= 3600;
+  const m = Math.floor(s/60); const sec = s % 60;
+  return (d ? d+'d ' : '') + String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+function svgBatt(low){
+  return low
+    ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/><rect x="4" y="9" width="3" height="6" fill="#ef4444"/></svg>'
+    : '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/><rect x="4" y="9" width="12" height="6" fill="#10b981"/></svg>';
+}
+
+function svgSensor(type){
+  const ty = String(type||'').toLowerCase();
+  if(ty.includes('motion') || ty.includes('pir')){
+    return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M9 20l2-6-2-3 4-2 3 3"/><path d="M15 20l-2-5"/><path d="M5 9a7 7 0 0 1 0 6"/></svg>';
+  }
+  if(ty.includes('smoke') || ty.includes('fire')){
+    return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><path d="M12 2c1 4-2 6-2 10a4 4 0 0 0 8 0c0-3-2-5-2-8"/></svg>';
+  }
+  if(ty.includes('flood')){
+    return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
+  }
+  return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><rect x="4" y="3" width="10" height="18" rx="1"/><circle cx="11" cy="12" r="1"/><path d="M17 7v10"/></svg>';
+}
+
+function inferSensor(z){
+  if(z.sensorType && z.sensorType !== 'Unknown') return z.sensorType;
+  const ty = String(z.zoneTypeStr||'').toLowerCase();
+  if(ty.includes('interior')) return 'Motion';
+  if(ty.includes('perimeter') || ty.includes('delay')) return 'Magnet';
+  if(ty.includes('fire')) return 'Smoke';
+  if(ty.includes('flood')) return 'Flood';
+  return 'Sensor';
+}
+
+function zoneStateLabel(sType, open){
+  const ty = String(sType||'').toLowerCase();
+  if(ty.includes('motion') || ty.includes('pir')) return open ? t('z_motion_on') : t('z_motion_off');
+  if(ty.includes('magnet') || ty.includes('contact')) return open ? t('z_magnet_on') : t('z_magnet_off');
+  return open ? t('z_other_on') : t('z_other_off');
+}
+
+function renderZoneCard(z){
+  const open = !!z.stat_doorOpen;
+  const lowBat = !!z.stat_lowBattery;
+  const tamper = !!z.stat_tamper;
+  const bypass = !!z.stat_bypased;
+  const chime = Number(z.zoneChime||0);
+  const sType = inferSensor(z);
+  const cls = (tamper || lowBat) ? 'alert' : (open ? 'open' : '');
+  const stateLbl = zoneStateLabel(sType, open);
+  const statePill = open
+    ? '<span class="pill warn"><span class="dot"></span>'+esc(stateLbl)+'</span>'
+    : '<span class="pill ok"><span class="dot"></span>'+esc(stateLbl)+'</span>';
+  const extras = [];
+  if(chime > 0) extras.push('<span class="pill" style="color:#cbd5e1;font-weight:500">'+esc(t('z_chime'))+': '+esc(z.zoneChimeStr||'On')+'</span>');
+  if(lowBat) extras.push('<span class="pill err">'+esc(t('z_lowbat'))+'</span>');
+  if(tamper) extras.push('<span class="pill err">'+esc(t('z_tamper'))+'</span>');
+  if(bypass) extras.push('<span class="pill info">'+esc(t('z_bypass'))+'</span>');
+  return '<div class="zone-card '+cls+'">'
+    + '<div class="zone-top">'
+      + '<div><div class="zone-name" style="display:flex;align-items:center;gap:6px">'+svgSensor(sType)+'<span>Z'+esc(z.zone_id)+' · '+esc(z.zoneName || (t('z_zone')+' '+z.zone_id))+'</span></div>'
+      + '<div class="zone-meta">'+esc(sType)+' · '+esc(z.zoneTypeStr || '')+' · '+esc(z.sensorMake || '')+'</div></div>'
+      + '<span title="'+esc(lowBat?t('z_lowbat'):t('z_bat_ok'))+'">'+svgBatt(lowBat)+'</span>'
+    + '</div>'
+    + '<div class="zone-badges">'+statePill+extras.join('')+'</div>'
+    + '<div class="zone-foot"><span>'+esc(t('z_event'))+': '+esc(z.lastEventStr || 'None')+'</span><span>'+fmtAge(z.lastEventAge)+'</span></div>'
+    + '</div>';
+}
+
+function renderStatus(d){
+  lastStatus = d;
+  const st = d.stat_str || t('unknown');
+  const alarm = !!d.flags_alarmEvent || (Number(d.alarmState||0) > 0);
+  const trouble = !!d.flags_trouble;
+  const p = $('pillState');
+  p.className = 'pill ' + (alarm ? 'err' : st.includes('Away') ? 'err' : st.includes('Home') ? 'warn' : 'ok');
+  $('txtState').textContent = alarm ? (t('alarm_prefix') + ': ' + (d.alarmStateStr || st)) : st;
+  $('pillTrouble').style.display = trouble ? 'inline-flex' : 'none';
+  $('hdrTitle').textContent = (d.panelTypeStr || 'PowerMax') + ' · MQTT Gateway';
+  $('hdrSub').textContent = t('hdr_model') + ' ' + (d.panelModelType ?? '—') + (d.eprom ? ' · ' + d.eprom : '') + (d.software ? ' · ' + d.software : '');
+  $('kpiStat').textContent = st;
+  $('kpiReady').textContent = (d.flags_ready ? t('ready_yes') : t('ready_no')) + ' · ' + t('last_comm') + ': ' + (d.lastCom ?? '—') + 's';
+
+  const zones = Array.isArray(d.enroled_zones) ? d.enroled_zones : [];
+  const openCnt = zones.filter(z => z.stat_doorOpen).length;
+  const batCnt = zones.filter(z => z.stat_lowBattery).length;
+  $('kpiZones').textContent = zones.length;
+  $('tabZoneCnt').textContent = zones.length;
+  $('kpiOpen').textContent = t('kpi_open_summary', {o: openCnt, b: batCnt});
+
+  const html = zones.length ? zones.map(renderZoneCard).join('') : '<div class="empty">'+esc(t('zones_empty'))+'</div>';
+  $('zonesGrid').innerHTML = html;
+  $('panelZonesGrid').innerHTML = html;
+
+  const tb = $('troubleBanner');
+  if(trouble || alarm || batCnt > 0){
+    tb.style.display = 'flex';
+    tb.className = 'banner' + (alarm ? ' err' : '');
+    const reasons = [];
+    if(alarm) reasons.push(t('banner_alarm', {s: d.alarmStateStr || 'active'}));
+    if(trouble) reasons.push(t('banner_trouble'));
+    if(batCnt) reasons.push(t('banner_lowbat', {n: batCnt}));
+    $('troubleBannerTxt').textContent = reasons.join(' · ');
+  } else {
+    tb.style.display = 'none';
+  }
+}
+
+function renderSysInfo(s){
+  lastSys = s;
+  $('pillFw').textContent = 'v' + (s.fw_version || '2.1');
+  $('kpiMqtt').textContent = s.mqtt_connected ? t('connected') : t('disconnected');
+  $('kpiMqtt').style.color = s.mqtt_connected ? '#6ee7b7' : '#fca5a5';
+  $('kpiMqttSub').textContent = (s.mqtt_server || '—') + ':' + (s.mqtt_port || '1883');
+  $('kpiWifi').textContent = (s.rssi ?? '--') + ' dBm';
+  const fragTxt = s.heap_frag != null ? (' · ' + s.heap_frag + '% frag') : '';
+  $('kpiHeap').textContent = 'Heap: ' + ((s.free_heap||0)/1024).toFixed(1) + ' KB' + fragTxt + ' · ' + (s.wifi_ssid || '');
+
+  const items = [
+    [t('sys_fw'), s.fw_version],
+    [t('sys_time'), s.local_time],
+    [t('sys_uptime'), fmtUptime(s.uptime)],
+    [t('sys_heap'), (s.free_heap||0) + ' B'],
+    [t('sys_heap_frag'), s.heap_frag != null ? (s.heap_frag + ' %') : '—'],
+    [t('sys_max_block'), s.max_free_block != null ? (s.max_free_block + ' B') : '—'],
+    [t('sys_ssid'), s.wifi_ssid],
+    [t('sys_ip_rssi'), (s.ip || '—') + ' (' + (s.rssi ?? '—') + ' dBm)'],
+    [t('sys_mqtt_broker'), (s.mqtt_server || '—') + ':' + (s.mqtt_port || '1883')],
+    [t('sys_mqtt_state'), s.mqtt_connected ? t('connected') : t('disconnected')],
+    [t('sys_mqtt_user'), s.mqtt_user || t('sys_mqtt_no_user')],
+    [t('sys_mqtt_client'), s.mqtt_client],
+    [t('sys_mqtt_pkt'), s.mqtt_max_packet_size + ' bytes'],
+    [t('sys_esp_core'), (s.esp_core || '—') + ' / ' + (s.esp_sdk || '—')],
+    [t('sys_reset'), s.reset_reason],
+    [t('sys_zones'), s.enrolled_zones]
+  ];
+  $('sysKv').innerHTML = items.map(([k,v]) => '<div class="kv"><span>'+esc(k)+'</span><strong class="mono">'+esc(v ?? '—')+'</strong></div>').join('');
+}
+
+function renderEvents(ev){
+  lastEvents = ev;
+  const active = Array.isArray(ev.active_troubles) ? ev.active_troubles : [];
+  const hist = Array.isArray(ev.trouble_history) ? ev.trouble_history : [];
+  const log = Array.isArray(ev.event_log) ? ev.event_log : [];
+
+  const cnt = active.length;
+  const bc = $('tabErrCnt');
+  bc.style.display = cnt > 0 ? 'inline-block' : 'none';
+  bc.textContent = cnt;
+
+  const ep = $('errActivePill');
+  ep.className = 'pill ' + (cnt > 0 ? 'warn' : 'ok');
+  ep.textContent = cnt > 0 ? t('err_cnt_pill', {n: cnt}) : t('err_none_pill');
+
+  $('activeTroublesList').innerHTML = active.length
+    ? active.map(x => '<div class="trouble-item sev-'+(x.severity==='error'?'err':'warn')+'">'
+        + '<div><strong>'+esc(x.title)+'</strong><div class="zone-meta">'+esc(x.detail||'')+'</div></div>'
+        + '<span class="pill '+(x.severity==='error'?'err':'warn')+'">'+esc(x.code||'ACTIVE')+'</span>'
+        + '</div>').join('')
+    : '<div class="empty">'+esc(t('err_none_msg'))+'</div>';
+
+  $('troubleHistoryList').innerHTML = hist.length
+    ? hist.map(h => '<div class="trouble-item sev-warn">'
+        + '<div><strong>'+esc(h.event)+'</strong><div class="zone-meta">'+esc(h.zone)+'</div></div>'
+        + '<span class="mono" style="color:var(--muted)">'+esc(h.time)+'</span>'
+        + '</div>').join('')
+    : '<div class="empty">'+esc(t('hist_empty'))+'</div>';
+
+  $('eventLogMeta').textContent = log.length
+    ? (t('evlog_meta', {n: log.length}) + (ev.last_fetch_age_s >= 0 ? ' · ' + t('evlog_ago', {t: fmtAge(ev.last_fetch_age_s)}) : ''))
+    : t('evlog_hint');
+
+  $('eventLogBody').innerHTML = log.length
+    ? log.map(e => '<tr>'
+        + '<td class="mono">'+esc(e.num)+'/'+esc(e.total)+'</td>'
+        + '<td class="mono">'+esc(e.time)+'</td>'
+        + '<td>'+esc(e.source)+'</td>'
+        + '<td><strong>'+esc(e.event)+'</strong></td>'
+        + '</tr>').join('')
+    : '<tr><td colspan="4" class="empty">'+esc(t('evlog_empty'))+'</td></tr>';
+}
+
+function parseSemver(v){
+  const m = String(v||'').replace(/^v/i,'').replace(/-.*$/,'').split('.').map(n => parseInt(n,10)||0);
+  return [m[0]||0, m[1]||0, m[2]||0];
+}
+
+function cmpSemver(a, b){
+  for(let i=0;i<3;i++){ if(a[i]!==b[i]) return a[i]>b[i]?1:-1; }
+  return 0;
+}
+
+async function checkUpdates(){
+  const btn = $('btnCheckUpd'), box = $('updBox');
+  btn.disabled = true;
+  box.className = 'upd-box show';
+  box.textContent = t('upd_checking');
+  const curVer = String((lastSys && lastSys.fw_version) || '2.1.0').replace(/-.*$/,'');
+  try{
+    const r = await fetch('https://api.github.com/repos/ayasystems/powerMaxESP8266_V2/releases/latest', {
+      headers: {'Accept':'application/vnd.github+json'}, cache:'no-store'
+    });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const rel = await r.json();
+    const tag = String(rel.tag_name || '');
+    if(!tag) throw new Error('no tag');
+    if(cmpSemver(parseSemver(tag), parseSemver(curVer)) > 0){
+      const bins = (Array.isArray(rel.assets) ? rel.assets : []).filter(a => /.bin$/i.test(a.name||''));
+      let links = '<a class="btn btn-sm btn-primary" href="'+esc(rel.html_url)+'" target="_blank" rel="noopener">'+esc(t('upd_release_link'))+'</a>';
+      for(const a of bins){
+        links += '<a class="btn btn-sm" href="'+esc(a.browser_download_url)+'" target="_blank" rel="noopener">'+esc(a.name)+'</a>';
+      }
+      links += '<a class="btn btn-sm" href="/update">'+esc(t('upd_open_ota'))+'</a>';
+      box.className = 'upd-box show new';
+      box.innerHTML = '<div><strong>'+esc(t('upd_avail', {t: tag, v: curVer}))+'</strong></div><div class="upd-links">'+links+'</div>';
+    } else {
+      box.className = 'upd-box show ok';
+      box.textContent = t('upd_uptodate', {v: curVer});
+    }
+  }catch(e){
+    box.className = 'upd-box show';
+    box.textContent = t('upd_no_release');
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+async function loadStatus(){
+  try{
+    const r = await fetch('/status',{cache:'no-store'});
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    isOnline = true;
+    renderStatus(d);
+    $('pillConn').className = 'pill info';
+    $('txtConn').textContent = t('online');
+  }catch(e){
+    isOnline = false;
+    $('pillConn').className = 'pill err';
+    $('txtConn').textContent = t('offline');
+  }
+}
+
+async function loadSysInfo(){
+  try{
+    const r = await fetch('/sysinfo',{cache:'no-store'});
+    if(r.ok) renderSysInfo(await r.json());
+  }catch(e){}
+}
+
+async function loadEvents(){
+  try{
+    const r = await fetch('/events',{cache:'no-store'});
+    if(r.ok) renderEvents(await r.json());
+  }catch(e){}
+}
+
+async function loadLog(){
+  try{
+    const r = await fetch('/log?format=json',{cache:'no-store'});
+    if(!r.ok) return;
+    const rows = await r.json();
+    $('logBody').innerHTML = rows.length
+      ? rows.map(x => '<tr><td class="mono" style="color:var(--muted)">'+esc(x.time)+'</td><td class="mono">'+esc(x.msg)+'</td></tr>').join('')
+      : '<tr><td colspan="2" class="empty">'+esc(t('log_empty'))+'</td></tr>';
+  }catch(e){}
+}
+
+async function sendCmd(url, label){
+  try{
+    showToast(t('toast_sending', {l: label}));
+    const r = await fetch(url, {cache:'no-store'});
+    if(r.ok || r.type === 'opaqueredirect'){
+      showToast(t('toast_sent', {l: label}));
+      setTimeout(() => refreshAll(false), 1200);
+    } else {
+      showToast(t('toast_http_err', {s: r.status}));
+    }
+  }catch(e){
+    showToast(t('toast_comm_err'));
+  }
+}
+
+async function fetchPanelEventLog(){
+  const btn = $('btnFetchEvents');
+  btn.disabled = true;
+  try{
+    const r = await fetch('/getevents',{cache:'no-store'});
+    if(r.ok){
+      showToast(t('toast_ev_req'));
+      setTimeout(loadEvents, 2500);
+      setTimeout(loadEvents, 5500);
+      setTimeout(() => { loadEvents(); btn.disabled = false; }, 9000);
+    } else {
+      showToast(t('toast_ev_err'));
+      btn.disabled = false;
+    }
+  }catch(e){
+    showToast(t('toast_net_err'));
+    btn.disabled = false;
+  }
+}
+
+function confirmReboot(){
+  if(confirm(t('confirm_reboot'))) sendCmd('/reboot', t('btn_reboot'));
+}
+
+async function refreshAll(manual){
+  await Promise.all([loadStatus(), loadSysInfo(), loadEvents()]);
+  if(currentTab === 'log') await loadLog();
+  if(manual) showToast(t('toast_updated'));
+}
+
+initLangSelector();
+refreshAll(false);
+setInterval(() => {
+  loadStatus();
+  if(currentTab === 'events') loadEvents();
+  if(currentTab === 'system') loadSysInfo();
+}, 8000);
+setInterval(() => {
+  if(currentTab === 'log' && $('chkLogAuto').checked) loadLog();
+}, 5000);
+</script>
+</body>
+</html>

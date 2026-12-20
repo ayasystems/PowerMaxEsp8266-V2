@@ -1,0 +1,16 @@
+{
+  "name": "PowerMaxEsp8266 V2 (NodeMCU v2)",
+  "version": "dev",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP8266",
+      "parts": [
+        {
+          "path": "./firmware-nodemcuv2.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

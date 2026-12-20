@@ -1,0 +1,16 @@
+{
+  "name": "PowerMaxEsp8266 V2 (Wemos D1 Mini)",
+  "version": "dev",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP8266",
+      "parts": [
+        {
+          "path": "./firmware-d1mini.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

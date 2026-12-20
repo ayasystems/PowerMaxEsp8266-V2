@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📖 README / Documentación"
+    url: https://github.com/ayasystems/powerMaxESP8266_V2#readme
+    about: Lee la documentación antes de abrir un issue.
+  - name: "⚡ Web Flasher"
+    url: https://ayasystems.github.io/powerMaxESP8266_V2/
+    about: Instala el firmware desde el navegador (Chrome/Edge).
