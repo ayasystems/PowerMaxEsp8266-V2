@@ -6,6 +6,25 @@ Comparativa entre el repositorio original (`ayasystems/PowerMaxEsp8266`, commit 
 
 ---
 
+## [2.1.2] - 2026-12-20
+
+### Added
+- OTA hardening: ArduinoOTA.onStart now stops WebServer, MQTT and Telnet (and HTTP /update disconnects MQTT/Telnet) to free contiguous heap and prevent mid-transfer OTA stalls.
+- OTA recovery watchdog: ArduinoOTA.onError now calls ESP.restart() (instead of reviving server.begin(), which could leave port 80 closed after a network drop); the loop restarts the ESP if an ArduinoOTA transfer receives no progress for 30 s (OTA_STALL_TIMEOUT_MS) or exceeds a 3 min total cap (OTA_MAX_DURATION_MS); an aborted HTTP /update upload (UPLOAD_FILE_ABORTED) ends the updater and restarts the ESP so MQTT/Telnet/WebServer always come back.
+- Web UI: automatic GitHub Release check once per page load, cached 24 h in localStorage (pm_upd_cache); fails silently when offline, timed out or rate-limited.
+- Web UI: orange dot on the System tab and a dismissible banner (remembered per release tag in pm_upd_dismissed) with links to the GitHub Release and Web OTA (/update) when a newer version exists; the System tab update box is pre-filled.
+- MQTT: optional **Domoticz MQTT Auto-Discovery compatibility mode** toggle in /mqttconfig (persisted in /config.json as ha_domoticz_compat). When enabled it publishes a select entity (mode) that Domoticz turns into a Selector Switch DISARM / ARMHOME / ARMAWAY, plus legacy object_id and a non-null alarm panel name. Disabled by default to keep pure Home Assistant 2025/2026 discovery clean (the select config is cleared from the broker when disabled).
+  - Domoticz mode details (based on Domoticz MQTTAutoDiscover): select config at <prefix>/select/<client>/mode/config with plain-text retained state topic powermax/alarm_mode (DISARM / ARMHOME / ARMAWAY, no Jinja template); zone state, battery, tamper and Trouble binary sensors use flat templates ({{ value_json.ha_active }}, stat_lowBattery, stat_tamper, flags_trouble) with payload true/false; magnetic contacts always use device_class door (Domoticz maps only door and motion); alarm_control_panel keeps name "PowerMax Alarm" (Domoticz ignores this component).
+  - New boolean field ha_active in powermax/zoneN (open contact, or motion within the last 120 s) and native integer battery field (0 = low battery, 90 = OK) so Domoticz populates each zone's native BatteryLevel column directly without extra zoneN_battery sensors (legacy retained zoneN_battery discovery topics are cleared in Domoticz mode).
+- MQTT diagnostics: added heapFreePct (free heap % relative to post-boot heap), heapFrag (heap fragmentation %), wifiSignalPct (0–100 %, no "RSSI" in key), and resetReason to powermax/stat and Auto-Discovery (in Domoticz mode wifi_signal % replaces wifi_rssi dBm and clears the retained wifi_rssi config; in Home Assistant mode wifi_rssi dBm is kept and wifi_signal is cleared).
+- Docs: added Domoticz MQTT Auto-Discovery badge, feature table entry, dedicated subsection and updated MQTT topics table in README.md and README.es.md.
+
+### Changed
+- The "Check for updates" button always queries GitHub live and refreshes the 24 h cache.
+- HA/Domoticz Auto-Discovery can never be published before the panel EEPROM is parsed (pm.isConfigParsed()): the retained <prefix>/status "online" birth message no longer starts discovery early, and staggered discovery has a hard guard.
+- Spanish alarm control labels: "Armado parcial", "Armado total" and "Desarmar".
+- Firmware version bumped to 2.1.2.
+
 ## [2.1.1] - 2026-12-20
 - Versión de firmware simplificada a `2.1.1` (sin sufijo `-pio`).
 - Añadido pie de página con enlace al repositorio GitHub y mensaje de agradecimiento ⭐ Star en el Web UI (8 idiomas), subpáginas (`/mqttconfig`, `/log`, `/update`, `404`) y flasheador web.

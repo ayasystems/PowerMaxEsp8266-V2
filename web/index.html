@@ -1,5 +1,5 @@
 <!--
-  PowerMaxEsp8266 (PlatformIO v2.1.1) - Web Dashboard
+  PowerMaxEsp8266 (PlatformIO v2.1.2) - Web Dashboard
   Author: EA4GKQ (ÁNGEL)
   Co-author: GROK
   Rebuild & adaptation date: 2026-12-20
@@ -144,6 +144,14 @@ tr:hover td{background:rgba(255,255,255,.02)}
 }
 .upd-box.show{display:block}
 .upd-box.new{border-color:var(--info-bd);background:var(--info-bg);color:#e0f2fe}
+.upd-dot{display:none;position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.25)}
+.upd-dot.show{display:block}
+button[data-tab="system"]{position:relative}
+.upd-banner{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border:1px solid var(--info-bd);background:var(--info-bg);color:#e0f2fe;border-radius:10px;font-size:13px}
+.upd-banner.show{display:flex}
+.upd-banner .msg{flex:1;min-width:160px}
+.upd-banner a{color:inherit;text-decoration:underline;font-weight:600}
+.upd-banner .x{background:none;border:0;color:inherit;font-size:18px;line-height:1;cursor:pointer;padding:0 4px;opacity:.8}
 .upd-box.ok{border-color:var(--ok-bd);background:var(--ok-bg);color:#d1fae5}
 .upd-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .empty{text-align:center;padding:26px 14px;color:var(--muted);font-size:.86rem}
@@ -210,9 +218,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
     </button>
     <button data-tab="system">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <span data-i18n="tab_system">System</span>
+      <span data-i18n="tab_system">System</span><span id="updDot" class="upd-dot"></span>
     </button>
   </nav>
+  <div id="updBanner" class="upd-banner"></div>
 
   <!-- TAB: PANEL -->
   <section id="tab-panel" class="tab active">
@@ -449,6 +458,7 @@ function initLangSelector(){
       currentLang = sel.value;
       try{ localStorage.setItem('pm_lang', currentLang); }catch(e){}
       applyI18n();
+      if(updInfo) renderUpdNotice();
     });
   }
   applyI18n();
@@ -600,6 +610,7 @@ function renderStatus(d){
 
 function renderSysInfo(s){
   lastSys = s;
+  if(s && s.fw_version && !autoUpdDone) setTimeout(autoCheckUpdates, 0);
   $('pillFw').textContent = 'v' + (s.fw_version || '2.1');
   $('kpiMqtt').textContent = s.mqtt_connected ? t('connected') : t('disconnected');
   $('kpiMqtt').style.color = s.mqtt_connected ? '#6ee7b7' : '#fca5a5';
@@ -682,33 +693,75 @@ function cmpSemver(a, b){
   return 0;
 }
 
+const UPD_URL='https://api.github.com/repos/ayasystems/PowerMaxEsp8266-V2/releases/latest';
+const UPD_TTL=86400000;
+let updInfo=null, autoUpdDone=false;
+function curFwVer(){ return String((lastSys && lastSys.fw_version) || '2.1.2').replace(/-.*$/,''); }
+async function fetchRelease(timeoutMs){
+  const ctl = (typeof AbortController!=='undefined') ? new AbortController() : null;
+  const tm = ctl ? setTimeout(()=>ctl.abort(), timeoutMs||10000) : 0;
+  try{
+    const r = await fetch(UPD_URL, {headers:{'Accept':'application/vnd.github+json'}, cache:'no-store', signal: ctl?ctl.signal:undefined});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const rel = await r.json();
+    const tag = String(rel.tag_name || '');
+    if(!tag) throw new Error('no tag');
+    const info = {tag, url: String(rel.html_url||''), assets: (Array.isArray(rel.assets)?rel.assets:[]).filter(a=>/\.bin$/i.test(a.name||'')).map(a=>({name:a.name,url:a.browser_download_url}))};
+    try{ localStorage.setItem('pm_upd_cache', JSON.stringify({ts:Date.now(), tag:info.tag, url:info.url})); }catch(e){}
+    return info;
+  } finally { if(tm) clearTimeout(tm); }
+}
+function updIsNewer(info){ return !!(info && info.tag && cmpSemver(parseSemver(info.tag), parseSemver(curFwVer())) > 0); }
+function renderUpdBox(info){
+  const box = $('updBox'); const curVer = curFwVer();
+  if(updIsNewer(info)){
+    let links = '<a class="btn btn-sm btn-primary" href="'+esc(info.url)+'" target="_blank" rel="noopener">'+esc(t('upd_release_link'))+'</a>';
+    for(const a of (info.assets||[])) links += '<a class="btn btn-sm" href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.name)+'</a>';
+    links += '<a class="btn btn-sm" href="/update">'+esc(t('upd_open_ota'))+'</a>';
+    box.className = 'upd-box show new';
+    box.innerHTML = '<div><strong>'+esc(t('upd_avail', {t: info.tag, v: curVer}))+'</strong></div><div class="upd-links">'+links+'</div>';
+  } else {
+    box.className = 'upd-box show ok';
+    box.textContent = t('upd_uptodate', {v: curVer});
+  }
+}
+function renderUpdNotice(){
+  const newer = updIsNewer(updInfo);
+  $('updDot').className = 'upd-dot' + (newer ? ' show' : '');
+  const bn = $('updBanner');
+  let dismissed = null; try{ dismissed = localStorage.getItem('pm_upd_dismissed'); }catch(e){}
+  if(!newer || dismissed === updInfo.tag){ bn.className = 'upd-banner'; bn.innerHTML = ''; return; }
+  bn.innerHTML = '<span class="msg">'+esc(t('upd_avail', {t: updInfo.tag, v: curFwVer()}))+'</span>'
+    + '<a href="'+esc(updInfo.url)+'" target="_blank" rel="noopener">'+esc(t('upd_release_link'))+'</a>'
+    + '<a href="/update">'+esc(t('upd_open_ota'))+'</a>'
+    + '<button class="x" type="button" aria-label="Close" title="Close">&times;</button>';
+  bn.querySelector('.x').onclick = () => { try{ localStorage.setItem('pm_upd_dismissed', updInfo.tag); }catch(e){} renderUpdNotice(); };
+  bn.className = 'upd-banner show';
+}
+async function autoCheckUpdates(){
+  if(autoUpdDone) return; autoUpdDone = true;
+  try{
+    let info = null;
+    try{
+      const c = JSON.parse(localStorage.getItem('pm_upd_cache') || 'null');
+      if(c && c.tag && typeof c.ts === 'number' && Date.now() - c.ts < UPD_TTL) info = {tag: c.tag, url: c.url || '', assets: []};
+    }catch(e){}
+    if(!info) info = await fetchRelease(8000);
+    updInfo = info;
+    if(updIsNewer(info)) renderUpdBox(info);
+    renderUpdNotice();
+  }catch(e){ /* silent on auto-check */ }
+}
 async function checkUpdates(){
   const btn = $('btnCheckUpd'), box = $('updBox');
   btn.disabled = true;
   box.className = 'upd-box show';
   box.textContent = t('upd_checking');
-  const curVer = String((lastSys && lastSys.fw_version) || '2.1.1').replace(/-.*$/,'');
   try{
-    const r = await fetch('https://api.github.com/repos/ayasystems/PowerMaxEsp8266-V2/releases/latest', {
-      headers: {'Accept':'application/vnd.github+json'}, cache:'no-store'
-    });
-    if(!r.ok) throw new Error('HTTP ' + r.status);
-    const rel = await r.json();
-    const tag = String(rel.tag_name || '');
-    if(!tag) throw new Error('no tag');
-    if(cmpSemver(parseSemver(tag), parseSemver(curVer)) > 0){
-      const bins = (Array.isArray(rel.assets) ? rel.assets : []).filter(a => /.bin$/i.test(a.name||''));
-      let links = '<a class="btn btn-sm btn-primary" href="'+esc(rel.html_url)+'" target="_blank" rel="noopener">'+esc(t('upd_release_link'))+'</a>';
-      for(const a of bins){
-        links += '<a class="btn btn-sm" href="'+esc(a.browser_download_url)+'" target="_blank" rel="noopener">'+esc(a.name)+'</a>';
-      }
-      links += '<a class="btn btn-sm" href="/update">'+esc(t('upd_open_ota'))+'</a>';
-      box.className = 'upd-box show new';
-      box.innerHTML = '<div><strong>'+esc(t('upd_avail', {t: tag, v: curVer}))+'</strong></div><div class="upd-links">'+links+'</div>';
-    } else {
-      box.className = 'upd-box show ok';
-      box.textContent = t('upd_uptodate', {v: curVer});
-    }
+    const info = await fetchRelease(15000);
+    updInfo = info;
+    renderUpdBox(info);
+    renderUpdNotice();
   }catch(e){
     box.className = 'upd-box show';
     box.textContent = t('upd_no_release');

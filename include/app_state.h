@@ -73,6 +73,7 @@ extern char mqtt_client[40];
 extern bool mqtt_retain;
 extern char ha_code[10];
 extern char ha_discovery_prefix[33];
+extern bool ha_domoticz_compat;
 void sanitizeHaPrefix(char* p);
 extern bool shouldSaveConfig;
 
@@ -85,6 +86,7 @@ extern unsigned long mqttReconnectInterval;
 extern unsigned long lastHADiscovery;
 extern bool haDiscoveryPublished;
 extern bool pmConfigWasReady;
+extern uint32_t heapBoot;
 
 extern volatile bool deferredPublishStatFlags;
 extern volatile unsigned char deferredPublishSingleZone;
@@ -130,6 +132,7 @@ const char* getHAAlarmState();
 void publishAlarmStateHA();
 const char* getHADeviceClass(const Zone& z);
 void publishHADiscoveryAlarmPanel();
+void publishHADiscoveryModeSelect();
 void publishHADiscoveryDiagnostics();
 void publishHADiscoveryZone(int ix);
 void publishHADiscovery();

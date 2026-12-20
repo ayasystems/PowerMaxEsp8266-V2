@@ -113,6 +113,7 @@ bool saveConfigToFS() {
   json[F("ha_code")] = ha_code;
   sanitizeHaPrefix(ha_discovery_prefix);
   json[F("ha_discovery_prefix")] = ha_discovery_prefix;
+  json[F("ha_domoticz_compat")] = ha_domoticz_compat;
 
   File configFile = LittleFS.open("/config.json", "w");
   if (!configFile) {
@@ -201,6 +202,7 @@ void createFS() {
             strlcpy(ha_discovery_prefix, json[F("ha_discovery_prefix")] | "", sizeof(ha_discovery_prefix));
             sanitizeHaPrefix(ha_discovery_prefix);
           }
+          ha_domoticz_compat = json[F("ha_domoticz_compat")] | false;
 
           logSanitizedConfig("LOAD");
         } else {

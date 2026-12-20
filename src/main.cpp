@@ -41,6 +41,14 @@ WiFiUDP udp;
 unsigned int packetCnt = 0;
 #endif
 
+#ifdef PM_ENABLE_OTA_UPDATES
+static bool otaInProgress = false;
+static unsigned long otaStartMs = 0;
+static unsigned long otaLastActivityMs = 0;
+static constexpr unsigned long OTA_STALL_TIMEOUT_MS = 30000UL;   // 30 s without any progress
+static constexpr unsigned long OTA_MAX_DURATION_MS = 180000UL;   // 3 min absolute cap
+#endif
+
 #ifdef PM_ENABLE_TELNET_ACCESS
 WiFiServer telnetServer(23);
 WiFiClient telnetClient;
@@ -56,6 +64,7 @@ char mqtt_client[40] = "";
 bool mqtt_retain = true;
 char ha_code[10] = "";
 char ha_discovery_prefix[33] = HA_DISCOVERY_PREFIX;
+bool ha_domoticz_compat = false;
 
 // Trim spaces and '/' at both ends; reject MQTT wildcards (fallback to default).
 void sanitizeHaPrefix(char* p) {
@@ -80,6 +89,7 @@ unsigned long mqttReconnectInterval = MQTT_RECONNECT_INITIAL_INTERVAL;
 unsigned long wifiLastCheck = 0;
 unsigned long wifiLostSince = 0;
 unsigned long lastHeapCheck = 0;
+uint32_t heapBoot = 0;
 unsigned long lastNtpSync = 0;
 
 unsigned long lastHADiscovery = 0;
@@ -537,6 +547,7 @@ static void handleSysInfo() {
   doc[F("mqtt_client")] = mqtt_client;
   doc[F("mqtt_retain")] = mqtt_retain;
   doc[F("ha_discovery_prefix")] = ha_discovery_prefix;
+  doc[F("ha_domoticz_compat")] = ha_domoticz_compat;
   doc[F("esp_core")] = coreStr;
   doc[F("esp_sdk")] = ESP.getSdkVersion();
   doc[F("mqtt_max_packet_size")] = (int)clientMqtt.getBufferSize();
@@ -1036,8 +1047,16 @@ static void handleMqttConfig() {
   server.sendContent(F("\">\n"
                        "          <small data-es=\"Por defecto homeassistant. Dejar vacío para desactivar\">Default homeassistant. Leave blank to disable</small>\n"
                        "        </div>\n"
-                       "      </div>\n"
-                       "      <label class=\"toggle-row\">\n"
+                       "      </div>\n"));
+  server.sendContent(F("      <label class=\"toggle-row\">\n"
+                       "        <div>\n"
+                       "          <strong data-es=\"Modo compatibilidad Domoticz (publicar selector de modo de alarma y nombres compatibles)\">Domoticz compatibility mode (publish Alarm Mode select switch &amp; legacy naming)</strong>\n"
+                       "        </div>\n"
+                       "        <span class=\"sw\"><input type=\"checkbox\" name=\"ha_domoticz_compat\" value=\"true\""));
+  if (ha_domoticz_compat) server.sendContent(F(" checked"));
+  server.sendContent(F("><span class=\"sw-trk\"></span></span>\n"
+                       "      </label>\n"));
+  server.sendContent(F("      <label class=\"toggle-row\">\n"
                        "        <div>\n"
                        "          <strong data-es=\"Retener mensajes MQTT (retain)\">Retain MQTT messages</strong>\n"
                        "          <span data-es=\"Mantiene el último estado publicado en el broker al reconectar clientes\">Keeps the last published state on the broker for new subscribers</span>\n"
@@ -1129,6 +1148,12 @@ static void handleUpdateUpload() {
   HTTPUpload& upload = server.upload();
   if (upload.status == UPLOAD_FILE_START) {
     g_dbgBuf[0] = '\0';
+    // Free heap for HTTP OTA (server must stay up: upload runs over it)
+    if (clientMqtt.connected()) clientMqtt.disconnect();
+#ifdef PM_ENABLE_TELNET_ACCESS
+    if (telnetClient.connected()) telnetClient.stop();
+    telnetServer.stop();
+#endif
     WiFiUDP::stopAll();
     int command = (upload.name == F("filesystem")) ? U_FS : U_FLASH;
     size_t maxSpace = (command == U_FS)
@@ -1151,9 +1176,10 @@ static void handleUpdateUpload() {
       }
     }
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
-    Update.end();
-    strncpy(g_dbgBuf, "Upload aborted", sizeof(g_dbgBuf) - 1);
-    g_dbgBuf[sizeof(g_dbgBuf) - 1] = '\0';
+    // Aborted HTTP upload: never leave MQTT/Telnet down; restart cleanly
+    if (Update.isRunning()) Update.end(true);
+    delay(100);
+    ESP.restart();
   }
   yield();
 }
@@ -1238,6 +1264,7 @@ static void handleMqttConfigSave() {
     server.arg("ha_discovery_prefix").toCharArray(ha_discovery_prefix, sizeof(ha_discovery_prefix));
     sanitizeHaPrefix(ha_discovery_prefix);
   }
+  ha_domoticz_compat = server.hasArg("ha_domoticz_compat");
   haDiscoveryPublished = false;
   haDiscoveryInProgress = false;
   haDiscoveryStep = 0;
@@ -1533,6 +1560,29 @@ void setup(void) {
   server.begin();
 
 #ifdef PM_ENABLE_OTA_UPDATES
+  ArduinoOTA.onStart([]() {
+    otaInProgress = true;
+    otaStartMs = millis();
+    otaLastActivityMs = otaStartMs;
+    server.stop();
+    if (clientMqtt.connected()) clientMqtt.disconnect();
+#ifdef PM_ENABLE_TELNET_ACCESS
+    if (telnetClient.connected()) telnetClient.stop();
+    telnetServer.stop();
+#endif
+    if (ArduinoOTA.getCommand() == U_FS) LittleFS.end();
+    ESP.wdtFeed();
+  });
+  ArduinoOTA.onProgress([](unsigned int, unsigned int) {
+    otaLastActivityMs = millis();
+    ESP.wdtFeed();
+  });
+  ArduinoOTA.onEnd([]() { ESP.wdtFeed(); });
+  ArduinoOTA.onError([](ota_error_t) {
+    // Always recover cleanly (fresh heap, WebServer, MQTT, Telnet)
+    delay(100);
+    ESP.restart();
+  });
   ArduinoOTA.begin();
 #endif
 
@@ -1549,6 +1599,7 @@ void setup(void) {
 
   setupMqtt();
   connectMqtt();
+  heapBoot = ESP.getFreeHeap();
 }
 
 
@@ -1690,6 +1741,15 @@ void loop(void) {
 
 #ifdef PM_ENABLE_OTA_UPDATES
   ArduinoOTA.handle();
+  if (otaInProgress) {
+    unsigned long nowOta = millis();
+    if ((unsigned long)(nowOta - otaLastActivityMs) >= OTA_STALL_TIMEOUT_MS ||
+        (unsigned long)(nowOta - otaStartMs) >= OTA_MAX_DURATION_MS) {
+      delay(100);
+      ESP.restart();
+    }
+    return;
+  }
 #endif
 
   unsigned long now_ms = millis();
@@ -1808,7 +1868,7 @@ void loop(void) {
   }
 
   // Staggered HA discovery (one item per loop iteration)
-  if (haDiscoveryInProgress && haDiscoveryStep > 0 && ha_discovery_prefix[0] != '\0') {
+  if (haDiscoveryInProgress && haDiscoveryStep > 0 && ha_discovery_prefix[0] != '\0' && pm.isConfigParsed()) {
     if (haDiscoveryStep == 1) {
       publishHADiscoveryAlarmPanel();
       haDiscoveryStep = 2;

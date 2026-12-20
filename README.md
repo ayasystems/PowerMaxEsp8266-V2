@@ -13,6 +13,7 @@
 [![ESP8266](https://img.shields.io/badge/ESP8266-NodeMCU%20%7C%20D1%20Mini-0ea5e9?style=flat-square&logo=espressif)](#hardware--wiring)
 [![Languages](https://img.shields.io/badge/Languages-8%20Included-8b5cf6?style=flat-square)](#8-languages-included--contributing-translations)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT%20Auto--Discovery-41bdf5?style=flat-square&logo=homeassistant)](#home-assistant--mqtt)
+[![Domoticz](https://img.shields.io/badge/Domoticz-MQTT%20Auto--Discovery-22c55e?style=flat-square)](#domoticz-mqtt-auto-discovery)
 
 <br>
 
@@ -40,7 +41,8 @@ Built from the ground up for **PlatformIO** and long-term **24/7 ESP8266 stabili
 | 🖥️ **Modern Responsive Web UI** | Dark-mode SPA served straight from gzipped `PROGMEM` (~20 KB flash, **0 B RAM**), auto-polling every 8 s with distinct **PIR Motion** vs **Magnet Contact** icons and badges. |
 | 🌍 **8 Languages Out of the Box** | `DE`, `EN`, `ES`, `IT`, `PL`, `PT-BR`, `RU`, `TR` in modular JSON files under `web/i18n/` with automatic browser language detection and instant switching. |
 | 🪨 **Rock-Solid ESP8266 Stability** | Zero dynamic heap churn: **~21 KB free heap** and **1% heap fragmentation** in continuous operation, while preserving exact Visonic PowerLink UART timings (`50 ms` / `10 s` / `>300 ms`). |
-| 🏠 **Home Assistant Auto-Discovery** | Staggered MQTT discovery automatically registers the alarm control panel, every enrolled zone (door/window/motion), battery & tamper sensors, RSSI, uptime, and LWT availability. |
+| 🏠 **Home Assistant Auto-Discovery** | Staggered MQTT discovery automatically registers the alarm control panel, every enrolled zone (door/window/motion), battery & tamper sensors, Free Heap %, Heap Fragmentation %, Reset Reason, RSSI, uptime, and LWT availability. |
+| 🟢 **Domoticz MQTT Auto-Discovery** | Optional compatibility mode in `/mqttconfig` creates a native `DISARM` / `ARMHOME` / `ARMAWAY` Selector Switch, Door Contact & Motion Sensor zones with real panel names, native per-zone `BatteryLevel` (`0%` / `90%`), and `Wi-Fi Signal %` + heap diagnostics. |
 | 🚨 **Real-Time Troubles & 6h Event Log** | Structured active alerts published immediately to `powermax/troubles` (`ALARM`, `TROUBLE`, `LOW_BAT`, `TAMPER`, `BYPASS`) plus automatic panel event log fetch every **6 hours** (idle-only). |
 | 🕒 **NTP Panel Clock Auto-Sync** | Keeps your PowerMax internal clock accurate via SNTP so every panel event log entry has the right timestamp. |
 | 🔄 **Dual OTA + Update Checker** | Built-in **Web OTA (`/update`)**, **ArduinoOTA**, and a browser-side **Check for Updates** button against GitHub Releases (zero TLS RAM overhead on the ESP8266). |
@@ -257,9 +259,19 @@ Pre-built `.bin` binaries and `SHA256SUMS.txt` are also published on every tag i
 Once connected to your broker, **Home Assistant MQTT Auto-Discovery** automatically creates (the discovery topic prefix, `homeassistant` by default, is editable from the `/mqttconfig` web page; leave it blank to disable discovery):
 - **Alarm Control Panel** (`disarmed`, `arming`, `pending`, `armed_home`, `armed_away`, `triggered`)
 - **Binary Sensors** for every enrolled zone (door/window/motion, low battery, tamper)
-- **Diagnostic Sensors** (Wi-Fi RSSI, Uptime, Last Comm, Panel Trouble, Panel Not Ready, Panel State)
+- **Diagnostic Sensors** (Wi-Fi RSSI, Free Heap %, Heap Fragmentation %, Reset Reason, Uptime, Last Comm, Panel Trouble, Panel Not Ready, Panel State)
 
 Works equally seamlessly with **Domoticz**, **Node-RED**, **OpenHAB**, or **Telegram** alert flows!
+
+### Domoticz MQTT Auto-Discovery
+
+Enable the optional **Domoticz compatibility mode** checkbox in `/mqttconfig` (disabled by default to keep pure Home Assistant 2025/2026 discovery clean). When enabled, discovery adapts automatically to Domoticz's `MQTTAutoDiscover` hardware:
+
+- **Alarm Selector Switch**: creates a `select` entity (`DISARM` / `ARMHOME` / `ARMAWAY`) backed by the plain-text retained topic `powermax/alarm_mode` and commands to `powermax/command`.
+- **Zone Sensors with Native Battery**: creates **Door Contact** (`door`) and **Motion Sensor** (`motion`) devices using your real PowerMax zone names and populates each sensor's native `BatteryLevel` column (`0%` = low battery, `90%` = OK) directly from `powermax/zone<N>` without creating extra battery switches.
+- **Diagnostics**: publishes `Free Heap %`, `Heap Fragmentation %`, `Wi-Fi Signal %` (0–100 %, replacing `dBm` RSSI which Domoticz discards), `Reset Reason`, `Uptime`, `Last Comm`, `Status`, `Trouble`, and `Not Ready`.
+
+> **Tip:** Domoticz only assigns device names and subtypes when a device is first created. If you are switching modes or upgrading from an older firmware, delete the old PowerMax devices in Domoticz first so auto-discovery recreates them cleanly with their real names and icons.
 
 ### Published Topics (ESP → Broker)
 
@@ -267,9 +279,10 @@ Works equally seamlessly with **Domoticz**, **Node-RED**, **OpenHAB**, or **Tele
 |---|---|---|
 | `powermax/availability` | Yes (LWT) | `online` / `offline` |
 | `powermax/alarm_state` | Yes | Home Assistant state (`disarmed`, `armed_home`, `armed_away`, `triggered`, …) |
-| `powermax/stat` | Yes | Panel state, `lastCom`, `uptime`, `freeHeap`, `wifiRSSI` |
+| `powermax/alarm_mode` | Yes | Plain-text mode for Domoticz Selector Switch (`DISARM`, `ARMHOME`, `ARMAWAY`) |
+| `powermax/stat` | Yes | Panel state, `lastCom`, `uptime`, `freeHeap`, `heapFreePct`, `heapFrag`, `wifiRSSI`, `wifiSignalPct`, `resetReason` |
 | `powermax/flags` | Yes | Panel status flags (`flags_ready`, `flags_trouble`, `flags_alertInMemory`, `flags_bypasOn`, `flags_alarmEvent`) |
-| `powermax/zone` & `powermax/zone<N>` | Yes | Per-zone JSON (`stat_doorOpen`, `stat_lowBattery`, `stat_tamper`, `stat_bypased`, `lastEventStr`) |
+| `powermax/zone` & `powermax/zone<N>` | Yes | Per-zone JSON (`stat_doorOpen`, `stat_lowBattery`, `battery`, `ha_active`, `stat_tamper`, `stat_bypased`, `lastEventStr`) |
 | `powermax/system` | Yes | State transition events (`ARMED`, `DISARMED`, `ALARMSTARTED`, `ALARMCANCELLED`) |
 | `powermax/troubles` | Yes | Structured active trouble list (`ALARM`, `TROUBLE`, `ALERT_MEM`, `TRIPPED`, `LOW_BAT`, `TAMPER`, `BYPASS`) |
 

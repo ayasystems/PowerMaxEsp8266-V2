@@ -11,7 +11,7 @@
 #include <IPAddress.h>
 
 // Firmware version
-static constexpr const char* FW_VERSION = "2.1.1";
+static constexpr const char* FW_VERSION = "2.1.2";
 
 // Telnet allows to see debug logs via network; also allows CONTROL if PM_ALLOW_CONTROL is defined
 #define PM_ENABLE_TELNET_ACCESS

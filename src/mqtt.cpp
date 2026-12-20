@@ -121,10 +121,14 @@ void callbackMqtt(char* topic, byte* payload, unsigned int length) {
     if (strcmp(topic, birthTopic) == 0 && strcmp_P(message, PSTR("online")) == 0) {
       addLog(F("MQTT: HA birth (online) -> re-publishing discovery & states"));
       haDiscoveryPublished = false;
-      haDiscoveryInProgress = true;
-      haDiscoveryStep = 1;
-      deferredPublishStatFlags = true;
-      deferredPublishAllZones = true;
+      // Retained "online" arrives right after connect: only start discovery once the
+      // panel EEPROM is parsed; otherwise the pmNowReady flow in main.cpp triggers it.
+      if (pm.isConfigParsed()) {
+        haDiscoveryInProgress = true;
+        haDiscoveryStep = 1;
+        deferredPublishStatFlags = true;
+        deferredPublishAllZones = true;
+      }
     }
   }
 }
@@ -204,9 +208,17 @@ void publishAlarmStat() {
   snprintf_P(numBuf, sizeof(numBuf), PSTR("%d"), alarmState);
   doc[F("alarmState")] = numBuf;
   doc[F("alarmStateStr")] = pm.GetStrPmaxLogEvents(alarmState);
+  uint32_t freeHeap = ESP.getFreeHeap();
+  uint8_t heapFreePct = (heapBoot > 0) ? (uint8_t)min(100UL, (unsigned long)((freeHeap * 100UL) / heapBoot)) : 0;
+  int rssi = WiFi.RSSI();
+  int wifiSignalPct = constrain(2 * (rssi + 100), 0, 100);
   doc[F("uptime")] = (unsigned long)(millis() / 1000);
-  doc[F("freeHeap")] = ESP.getFreeHeap();
-  doc[F("wifiRSSI")] = WiFi.RSSI();
+  doc[F("freeHeap")] = freeHeap;
+  doc[F("heapFreePct")] = heapFreePct;
+  doc[F("heapFrag")] = ESP.getHeapFragmentation();
+  doc[F("wifiRSSI")] = rssi;
+  doc[F("wifiSignalPct")] = wifiSignalPct;
+  doc[F("resetReason")] = ESP.getResetReason();
 
   publishJsonDoc("powermax/stat", doc, mqtt_retain);
   DEBUG(LOG_INFO, "powermax/stat");
@@ -285,6 +297,11 @@ void publishAlarmZone(int ix) {
     doc[F("stat_lowBattery")] = alarmZone.stat.lowBattery;
     doc[F("stat_active")] = alarmZone.stat.active;
     doc[F("stat_tamper")] = alarmZone.stat.tamper;
+    // Flat boolean for Domoticz-compatible discovery (open contact or motion in the last 120 s)
+    doc[F("ha_active")] = (bool)(alarmZone.stat.doorOpen ||
+                                 (alarmZone.lastEvent == 5 && (currentTime - alarmZone.lastEventTime) <= 120));
+    // Native per-zone battery level (0 = low battery, 90 = OK) for Domoticz BatteryLevel
+    doc[F("battery")] = alarmZone.stat.lowBattery ? 0 : 90;
 
     if (doc.overflowed()) {
       addLog(F("ERROR -> MQTT JSON doc overflow on powermax/zone"));
@@ -413,6 +430,14 @@ const char* getHAAlarmState() {
 void publishAlarmStateHA() {
   if (!isMqttConnected()) return;
   clientMqtt.publish(HA_ALARM_STATE_TOPIC, getHAAlarmState(), true);
+  if (ha_domoticz_compat) {
+    // Plain-text state matching the Domoticz select options
+    const char* st = getHAAlarmState();
+    const char* mode = "DISARM";
+    if (strcmp_P(st, PSTR("armed_home")) == 0) mode = "ARMHOME";
+    else if (strcmp_P(st, PSTR("armed_away")) == 0) mode = "ARMAWAY";
+    clientMqtt.publish("powermax/alarm_mode", mode, true);
+  }
 }
 
 const char* getHADeviceClass(const Zone& z) {
@@ -424,6 +449,7 @@ const char* getHADeviceClass(const Zone& z) {
     if (strcmp_P(z.sensorType, PSTR("Vibration")) == 0 ||
         strcmp_P(z.sensorType, PSTR("Shock")) == 0)     return "vibration";
     if (strcmp_P(z.sensorType, PSTR("Magnet")) == 0) {
+      if (ha_domoticz_compat) return "door"; // Domoticz maps only door/motion
       if (containsIgnoreCase_P(z.name, PSTR("window")) ||
           containsIgnoreCase_P(z.name, PSTR("ventana"))) {
         return "window";
@@ -445,7 +471,12 @@ void publishHADiscoveryAlarmPanel() {
   snprintf_P(topic, sizeof(topic), PSTR("%s/alarm_control_panel/%s/alarm/config"), ha_discovery_prefix, mqtt_client);
 
   // HA has_entity_name convention: null name uses the device name ("PowerMax Alarm")
-  doc[F("name")] = (const char*)nullptr;
+  if (ha_domoticz_compat) {
+    doc[F("name")] = F("PowerMax Alarm");
+    doc[F("object_id")] = F("powermax_alarm");
+  } else {
+    doc[F("name")] = (const char*)nullptr;
+  }
   doc[F("unique_id")] = uid;
   doc[F("default_entity_id")] = F("alarm_control_panel.powermax_alarm");
   doc[F("state_topic")] = F(HA_ALARM_STATE_TOPIC);
@@ -468,6 +499,41 @@ void publishHADiscoveryAlarmPanel() {
 
   if (!publishJsonDoc(topic, doc, true)) {
     addLog(F("HA discovery FAILED: alarm panel (buffer too small?)"));
+  }
+  clientMqtt.loop();
+  publishHADiscoveryModeSelect();
+}
+
+// Domoticz compatibility: "select" entity -> Domoticz Selector Switch.
+// When the mode is off, clear the retained config so the entity disappears.
+void publishHADiscoveryModeSelect() {
+  if (!isMqttConnected()) return;
+  char topic[96];
+  snprintf_P(topic, sizeof(topic), PSTR("%s/select/%s/mode/config"), ha_discovery_prefix, mqtt_client);
+  if (!ha_domoticz_compat) {
+    clientMqtt.publish(topic, "", true);
+    return;
+  }
+  char uid[64];
+  snprintf_P(uid, sizeof(uid), PSTR("%s_mode"), mqtt_client);
+  g_jsonDoc.clear();
+  JsonDocument& doc = g_jsonDoc;
+  doc[F("name")] = F("PowerMax Mode");
+  doc[F("unique_id")] = uid;
+  doc[F("object_id")] = F("powermax_mode");
+  doc[F("default_entity_id")] = F("select.powermax_mode");
+  doc[F("state_topic")] = F("powermax/alarm_mode");
+  doc[F("command_topic")] = F("powermax/command");
+  JsonArray opts = doc.createNestedArray(F("options"));
+  opts.add(F("DISARM"));
+  opts.add(F("ARMHOME"));
+  opts.add(F("ARMAWAY"));
+  doc[F("icon")] = F("mdi:shield-home");
+  addHAAvailability(doc);
+  addHAOrigin(doc);
+  addHADeviceBlock(doc.createNestedObject(F("device")));
+  if (!publishJsonDoc(topic, doc, true)) {
+    addLog(F("HA discovery FAILED: mode select (buffer too small?)"));
   }
 }
 
@@ -496,11 +562,26 @@ __attribute__((noinline)) static void publishHADiagEntity(
   doc[F("name")] = name;
   doc[F("unique_id")] = uid;
   doc[F("default_entity_id")] = defaultEntityId;
+  if (ha_domoticz_compat) {
+    const char* de = (const char*)defaultEntityId;
+    char oid[48];
+    strncpy_P(oid, de, sizeof(oid) - 1);
+    oid[sizeof(oid) - 1] = '\0';
+    char* dot = strchr(oid, '.');
+    doc[F("object_id")] = dot ? dot + 1 : oid;
+  }
   doc[F("state_topic")] = stateTopic;
-  doc[F("value_template")] = valueTemplate;
-  if (isBinary) {
-    doc[F("payload_on")] = F("ON");
-    doc[F("payload_off")] = F("OFF");
+  bool flatBool = ha_domoticz_compat && isBinary && strcmp_P(idSuffix, PSTR("trouble")) == 0;
+  if (flatBool) {
+    doc[F("value_template")] = F("{{ value_json.flags_trouble }}");
+    doc[F("payload_on")] = F("true");
+    doc[F("payload_off")] = F("false");
+  } else {
+    doc[F("value_template")] = valueTemplate;
+    if (isBinary) {
+      doc[F("payload_on")] = F("ON");
+      doc[F("payload_off")] = F("OFF");
+    }
   }
   if (unit) doc[F("unit_of_measurement")] = unit;
   if (devClass) doc[F("device_class")] = devClass;
@@ -518,21 +599,50 @@ __attribute__((noinline)) static void publishHADiagEntity(
 void publishHADiscoveryDiagnostics() {
   if (!isMqttConnected()) return;
 
-  publishHADiagEntity("sensor", "wifi_rssi", F("WiFi Signal"), F("sensor.powermax_wifi_rssi"),
-                      F("powermax/stat"), F("{{ value_json.wifiRSSI }}"), F("dBm"),
-                      F("signal_strength"), F("measurement"), nullptr, false, true, 0);
+  char clearTopic[96];
+  if (ha_domoticz_compat) {
+    // Domoticz ignores dBm sensors and misinterprets keys containing "RSSI": publish 0-100% Wi-Fi Signal instead
+    snprintf_P(clearTopic, sizeof(clearTopic), PSTR("%s/sensor/%s/wifi_rssi/config"), ha_discovery_prefix, mqtt_client);
+    clientMqtt.publish(clearTopic, "", true);
+    publishHADiagEntity("sensor", "wifi_signal", F("Wi-Fi Signal"), F("sensor.powermax_wifi_signal"),
+                        F("powermax/stat"), F("{{ value_json.wifiSignalPct }}"), F("%"),
+                        nullptr, F("measurement"), F("mdi:wifi"), false, true, -1);
+  } else {
+    snprintf_P(clearTopic, sizeof(clearTopic), PSTR("%s/sensor/%s/wifi_signal/config"), ha_discovery_prefix, mqtt_client);
+    clientMqtt.publish(clearTopic, "", true);
+    publishHADiagEntity("sensor", "wifi_rssi", F("WiFi Signal"), F("sensor.powermax_wifi_rssi"),
+                        F("powermax/stat"), F("{{ value_json.wifiRSSI }}"), F("dBm"),
+                        F("signal_strength"), F("measurement"), nullptr, false, true, 0);
+  }
+  clientMqtt.loop();
+  publishHADiagEntity("sensor", "heap_free_pct", F("Free Heap"), F("sensor.powermax_heap_free_pct"),
+                      F("powermax/stat"), F("{{ value_json.heapFreePct }}"), F("%"),
+                      nullptr, F("measurement"), F("mdi:memory"), false, true, -1);
+  clientMqtt.loop();
+  publishHADiagEntity("sensor", "heap_frag", F("Heap Fragmentation"), F("sensor.powermax_heap_frag"),
+                      F("powermax/stat"), F("{{ value_json.heapFrag }}"), F("%"),
+                      nullptr, F("measurement"), F("mdi:chart-pie"), false, true, -1);
+  clientMqtt.loop();
+  publishHADiagEntity("sensor", "reset_reason", F("Reset Reason"), F("sensor.powermax_reset_reason"),
+                      F("powermax/stat"), F("{{ value_json.resetReason }}"), nullptr,
+                      nullptr, nullptr, F("mdi:restart"), false, true, -1);
+  clientMqtt.loop();
   publishHADiagEntity("sensor", "uptime", F("Uptime"), F("sensor.powermax_uptime"),
                       F("powermax/stat"), F("{{ value_json.uptime }}"), F("s"),
                       F("duration"), nullptr, nullptr, false, true, 0);
+  clientMqtt.loop();
   publishHADiagEntity("sensor", "lastcom", F("Last Comm"), F("sensor.powermax_last_comm"),
                       F("powermax/stat"), F("{{ value_json.lastCom }}"), F("s"),
                       F("duration"), nullptr, nullptr, false, true, 0);
+  clientMqtt.loop();
   publishHADiagEntity("binary_sensor", "trouble", F("Trouble"), F("binary_sensor.powermax_trouble"),
                       F("powermax/flags"), F("{{ 'ON' if value_json.flags_trouble else 'OFF' }}"), nullptr,
                       F("problem"), nullptr, nullptr, true, true, -1);
+  clientMqtt.loop();
   publishHADiagEntity("binary_sensor", "not_ready", F("Not Ready"), F("binary_sensor.powermax_not_ready"),
                       F("powermax/stat"), F("{{ 'ON' if value_json.stat_str == 'Not Ready' else 'OFF' }}"), nullptr,
                       F("problem"), nullptr, nullptr, true, false, -1);
+  clientMqtt.loop();
   publishHADiagEntity("sensor", "panel_status", F("Status"), F("sensor.powermax_panel_status"),
                       F("powermax/stat"), F("{{ value_json.stat_str }}"), nullptr,
                       nullptr, nullptr, F("mdi:shield-home"), false, false, -1);
@@ -564,10 +674,23 @@ __attribute__((noinline)) static void publishHAZoneBinary(
   doc[F("name")] = name;
   doc[F("unique_id")] = uid;
   doc[F("default_entity_id")] = defEntId;
+  if (ha_domoticz_compat) {
+    const char* dot = strchr(defEntId, '.');
+    doc[F("object_id")] = dot ? dot + 1 : defEntId;
+  }
   doc[F("state_topic")] = zoneTopic;
-  doc[F("value_template")] = valueTemplate;
-  doc[F("payload_on")] = F("ON");
-  doc[F("payload_off")] = F("OFF");
+  if (ha_domoticz_compat) {
+    // Flat templates + true/false payloads for Domoticz GetValueFromTemplate
+    if (strcmp_P(idSuffix, PSTR("battery")) == 0)      doc[F("value_template")] = F("{{ value_json.stat_lowBattery }}");
+    else if (strcmp_P(idSuffix, PSTR("tamper")) == 0)  doc[F("value_template")] = F("{{ value_json.stat_tamper }}");
+    else                                               doc[F("value_template")] = F("{{ value_json.ha_active }}");
+    doc[F("payload_on")] = F("true");
+    doc[F("payload_off")] = F("false");
+  } else {
+    doc[F("value_template")] = valueTemplate;
+    doc[F("payload_on")] = F("ON");
+    doc[F("payload_off")] = F("OFF");
+  }
   doc[F("device_class")] = devClass;
   if (isDiag) {
     doc[F("entity_category")] = F("diagnostic");
@@ -600,10 +723,18 @@ void publishHADiscoveryZone(int ix) {
                       F("{{ 'ON' if value_json.stat_doorOpen or (value_json.lastEvent == 5 and value_json.lastEventTimeAgo | int <= 120) else 'OFF' }}"),
                       getHADeviceClass(alarmZone), false);
 
-  snprintf_P(nameBuf, sizeof(nameBuf), PSTR("%s Battery"), zoneName);
-  publishHAZoneBinary(ix, zoneTopic, nameBuf, "battery", "battery",
-                      F("{{ 'ON' if value_json.stat_lowBattery else 'OFF' }}"),
-                      "battery", true);
+  if (ha_domoticz_compat) {
+    // Domoticz reads native "battery" (0/90) directly from powermax/zoneN; clear any legacy zoneN_battery sensor
+    char batTopic[104];
+    snprintf_P(batTopic, sizeof(batTopic), PSTR("%s/binary_sensor/%s/zone%d_battery/config"),
+               ha_discovery_prefix, mqtt_client, ix);
+    clientMqtt.publish(batTopic, "", true);
+  } else {
+    snprintf_P(nameBuf, sizeof(nameBuf), PSTR("%s Battery"), zoneName);
+    publishHAZoneBinary(ix, zoneTopic, nameBuf, "battery", "battery",
+                        F("{{ 'ON' if value_json.stat_lowBattery else 'OFF' }}"),
+                        "battery", true);
+  }
 
   snprintf_P(nameBuf, sizeof(nameBuf), PSTR("%s Tamper"), zoneName);
   publishHAZoneBinary(ix, zoneTopic, nameBuf, "tamper", "tamper",
