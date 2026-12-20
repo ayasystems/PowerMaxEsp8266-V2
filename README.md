@@ -6,8 +6,8 @@
 
 **Modern Wi-Fi, MQTT & Home Assistant Gateway for Visonic PowerMax / PowerMaster Alarm Panels on ESP8266**
 
-[![Release](https://img.shields.io/github/v/release/ayasystems/powerMaxESP8266_V2?style=flat-square&logo=github&color=2563eb)](https://github.com/ayasystems/powerMaxESP8266_V2/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/ayasystems/powerMaxESP8266_V2/release.yml?style=flat-square&logo=githubactions&label=CI%20Build)](https://github.com/ayasystems/powerMaxESP8266_V2/actions)
+[![Release](https://img.shields.io/github/v/release/ayasystems/PowerMaxEsp8266-V2?style=flat-square&logo=github&color=2563eb)](https://github.com/ayasystems/PowerMaxEsp8266-V2/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/ayasystems/PowerMaxEsp8266-V2/release.yml?style=flat-square&logo=githubactions&label=CI%20Build)](https://github.com/ayasystems/PowerMaxEsp8266-V2/actions)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-10b981?style=flat-square)](LICENSE)
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-espressif8266-f59e0b?style=flat-square&logo=platformio)](platformio.ini)
 [![ESP8266](https://img.shields.io/badge/ESP8266-NodeMCU%20%7C%20D1%20Mini-0ea5e9?style=flat-square&logo=espressif)](#hardware--wiring)
@@ -18,7 +18,7 @@
 
 > ### ⚡ **Flash directly from your browser in 1 click — no PlatformIO, no Python, no `esptool`!**
 >
-> 👉 **[Open the ESP Web Tools Flasher → https://ayasystems.github.io/powerMaxESP8266_V2/](https://ayasystems.github.io/powerMaxESP8266_V2/)**
+> 👉 **[Open the ESP Web Tools Flasher → https://ayasystems.github.io/PowerMaxEsp8266-V2/](https://ayasystems.github.io/PowerMaxEsp8266-V2/)**
 >
 > Plug your NodeMCU v2 or Wemos D1 Mini via USB in Chrome or Edge, click **Install**, and configure Wi-Fi & MQTT from the captive portal.  
 > *(Forking this repo? Enable **Settings → Pages → Source: GitHub Actions** once to auto-publish your own web flasher on every `v*` release tag.)*
@@ -222,7 +222,7 @@ Compatible with **Visonic PowerMax, PowerMax+, PowerMax Pro, PowerMax Complete, 
 
 ### Option 1 — 1-Click Browser Flasher (Recommended)
 1. Connect your **NodeMCU v2** or **Wemos D1 Mini** via USB (install CH340/CP2102 driver if the COM port does not appear).
-2. Open **[https://ayasystems.github.io/powerMaxESP8266_V2/](https://ayasystems.github.io/powerMaxESP8266_V2/)** in Chrome or Edge.
+2. Open **[https://ayasystems.github.io/PowerMaxEsp8266-V2/](https://ayasystems.github.io/PowerMaxEsp8266-V2/)** in Chrome or Edge.
 3. Select your board and click **Install**.
 4. Connect to the `EspPowerMax` Wi-Fi AP to enter your Wi-Fi & MQTT credentials (saved persistently to LittleFS `/config.json`).
 5. Wire the ESP8266 to the PowerMax PowerLink header and open `http://<ESP-IP>/`.
@@ -231,8 +231,8 @@ Compatible with **Visonic PowerMax, PowerMax+, PowerMax Pro, PowerMax Complete, 
 All dependencies (`espressif8266@4.2.1`, `ArduinoJson@^6.21.5`, `PubSubClient@^2.8`, `WiFiManager@^2.0.17`) are pinned in `platformio.ini`.
 
 ```bash
-git clone https://github.com/ayasystems/powerMaxESP8266_V2.git
-cd powerMaxESP8266_V2
+git clone https://github.com/ayasystems/PowerMaxEsp8266-V2.git
+cd PowerMaxEsp8266-V2
 
 # Optional: pre-seed Wi-Fi & MQTT credentials (ignored by Git)
 cp include/secrets.h.example include/secrets.h
@@ -248,7 +248,7 @@ pio run -e nodemcuv2 -t upload
 pio run -e nodemcuv2_ota -t upload --upload-port 192.168.1.50
 ```
 
-Pre-built `.bin` binaries and `SHA256SUMS.txt` are also published on every tag in **[GitHub Releases](https://github.com/ayasystems/powerMaxESP8266_V2/releases)** for direct upload via **System → Update Firmware (`/update`)**.
+Pre-built `.bin` binaries and `SHA256SUMS.txt` are also published on every tag in **[GitHub Releases](https://github.com/ayasystems/PowerMaxEsp8266-V2/releases)** for direct upload via **System → Update Firmware (`/update`)**.
 
 ---
 

@@ -1,6 +1,6 @@
 # Changelog
 
-Comparativa entre el repositorio original (`ayasystems/PowerMaxEsp8266`, commit `b2f17e1`) y la reedición **`2.1.0-pio`** (`powerMaxESP8266_V2`).
+Comparativa entre el repositorio original (`ayasystems/PowerMaxEsp8266`, commit `b2f17e1`) y la reedición **`2.1.0-pio`** (`PowerMaxEsp8266-V2`).
 
 *Autor: EA4GKQ (ÁNGEL) · Co-autor: GROK · Fecha de adaptación: 2026-12-20*
 
@@ -28,7 +28,7 @@ Comparativa entre el repositorio original (`ayasystems/PowerMaxEsp8266`, commit 
 - **Sistema i18n modular en 8 idiomas** (`web/i18n/`: `es`, `en`, `de`, `ru`, `tr`, `pl`, `it`, `pt-BR`), selección configurable en build (`--lang all` o subconjunto), validación estricta de claves y autodetección de `navigator.language` con selector persistente.
 - **Etiquetas adaptadas al tipo de sensor** (`Movimiento/Reposo` para PIR, `Abierta/Cerrada` para magnéticos, `Activa/OK` para otros).
 - **Pestaña Errores y Eventos** (`/events` y `/getevents`) para ver averías activas, historial capturado y log completo de la central sin Telnet.
-- **Comprobación de actualizaciones en navegador** contra GitHub Releases (`powerMaxESP8266_V2`) con enlace directo a `/update` (0 B RAM en el ESP8266).
+- **Comprobación de actualizaciones en navegador** contra GitHub Releases (`PowerMaxEsp8266-V2`) con enlace directo a `/update` (0 B RAM en el ESP8266).
 
 ## Protocolo PowerMax y MQTT
 - **Timings originales 100 % preservados** (`UART0 9600 8N1`, `50 ms` lectura, `10 s` init, `>300 ms` entre comandos) y JSON `/status` retrocompatible (sin enmascarar `config`).
