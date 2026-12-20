@@ -113,5 +113,6 @@
   "upd_avail": "Yeni sürüm mevcut: {t} (mevcut v{v})",
   "upd_release_link": "GitHub Sürümünü Gör",
   "upd_open_ota": "Web OTA Aç (/update)",
-  "upd_no_release": "GitHub'a ulaşılamadı veya henüz bir sürüm yok."
+  "upd_no_release": "GitHub'a ulaşılamadı veya henüz bir sürüm yok.",
+  "footer_star": "Beğendiniz mi? Teşekkür olarak depoya bir ⭐ yıldız verin!"
 }

@@ -6,3 +6,4 @@
 include/secrets.h
 
 renders/
+.vscode/

@@ -1,5 +1,5 @@
 /*
- * PowerMaxEsp8266 (PlatformIO v2.1.0-pio)
+ * PowerMaxEsp8266 (PlatformIO v2.1.1)
  * Author: EA4GKQ (ÁNGEL)
  * Co-author: GROK
  * Rebuild & adaptation date: 2026-12-20
@@ -32,7 +32,7 @@ ESP8266WebServer server(80);
 WiFiClient wifiClientMQTT;
 PubSubClient clientMqtt(wifiClientMQTT);
 char g_jsonOutBuf[MQTT_PACKET_BUFFER_SIZE];
-StaticJsonDocument<768> g_jsonDoc;
+StaticJsonDocument<1536> g_jsonDoc;
 static char g_dbgBuf[256];
 
 #ifdef PM_ENABLE_LAN_BROADCAST

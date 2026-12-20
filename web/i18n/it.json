@@ -113,5 +113,6 @@
   "upd_avail": "Nuova versione disponibile: {t} (attuale v{v})",
   "upd_release_link": "Apri Release su GitHub",
   "upd_open_ota": "Apri Web OTA (/update)",
-  "upd_no_release": "Impossibile contattare GitHub o nessuna release trovata."
+  "upd_no_release": "Impossibile contattare GitHub o nessuna release trovata.",
+  "footer_star": "Ti è utile? Lascia una ⭐ stella al repo come ringraziamento!"
 }

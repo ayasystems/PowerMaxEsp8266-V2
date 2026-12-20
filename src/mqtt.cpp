@@ -1,5 +1,5 @@
 /*
- * PowerMaxEsp8266 (PlatformIO v2.1.0-pio)
+ * PowerMaxEsp8266 (PlatformIO v2.1.1)
  * Author: EA4GKQ (ÁNGEL)
  * Co-author: GROK
  * Rebuild & adaptation date: 2026-12-20
@@ -15,12 +15,29 @@ namespace {
 
 // Helper to serialize a JsonDocument into shared static buffer and publish (zero heap/stack bloat)
 bool publishJsonDoc(const char* topic, const JsonDocument& doc, bool retained) {
+  if (doc.overflowed()) {
+    char logBuf[96];
+    snprintf_P(logBuf, sizeof(logBuf), PSTR("ERROR -> MQTT JSON doc overflow (%u B) on %s"),
+               (unsigned)doc.memoryUsage(), topic);
+    addLog(logBuf);
+    return false;
+  }
   size_t n = serializeJson(doc, g_jsonOutBuf, sizeof(g_jsonOutBuf));
   if (n == 0 || n >= sizeof(g_jsonOutBuf)) {
-    addLog(F("ERROR -> MQTT JSON overflow"));
+    char logBuf[96];
+    snprintf_P(logBuf, sizeof(logBuf), PSTR("ERROR -> MQTT JSON buffer overflow (%u B) on %s"),
+               (unsigned)n, topic);
+    addLog(logBuf);
     return false;
   }
   return clientMqtt.publish(topic, g_jsonOutBuf, retained);
+}
+
+void addHAOrigin(JsonDocument& doc) {
+  JsonObject origin = doc.createNestedObject(F("origin"));
+  origin[F("name")] = F("PowerMaxEsp8266-V2");
+  origin[F("sw_version")] = FW_VERSION;
+  origin[F("support_url")] = F("https://github.com/ayasystems/PowerMaxEsp8266-V2");
 }
 
 void addHADeviceBlock(JsonObject device) {
@@ -34,13 +51,29 @@ void addHADeviceBlock(JsonObject device) {
   } else {
     device[F("model")] = F("PowerMax");
   }
-  device[F("sw_version")] = F("PowerMaxEsp8266");
+  device[F("sw_version")] = FW_VERSION;
+  IPAddress ip = WiFi.localIP();
+  if (ip != INADDR_NONE && ip[0] != 0) {
+    char cfgUrl[32];
+    snprintf_P(cfgUrl, sizeof(cfgUrl), PSTR("http://%u.%u.%u.%u/"), ip[0], ip[1], ip[2], ip[3]);
+    device[F("configuration_url")] = cfgUrl;
+  }
 }
 
 void addHAAvailability(JsonDocument& doc) {
   doc[F("availability_topic")] = F(MQTT_AVAILABILITY_TOPIC);
   doc[F("payload_available")] = F(MQTT_LWT_ONLINE);
   doc[F("payload_not_available")] = F(MQTT_LWT_OFFLINE);
+}
+
+bool containsIgnoreCase_P(const char* haystack, PGM_P needleP) {
+  if (!haystack || !needleP) return false;
+  size_t nLen = strlen_P(needleP);
+  if (nLen == 0) return true;
+  for (const char* p = haystack; *p; ++p) {
+    if (strncasecmp_P(p, needleP, nLen) == 0) return true;
+  }
+  return false;
 }
 
 } // namespace
@@ -82,6 +115,17 @@ void callbackMqtt(char* topic, byte* payload, unsigned int length) {
       snprintf_P(logBuf, sizeof(logBuf), PSTR("MQTT: Unknown command: %s"), message);
       addLog(logBuf);
     }
+  } else if (ha_discovery_prefix[0] != '\0') {
+    char birthTopic[48];
+    snprintf_P(birthTopic, sizeof(birthTopic), PSTR("%s/status"), ha_discovery_prefix);
+    if (strcmp(topic, birthTopic) == 0 && strcmp_P(message, PSTR("online")) == 0) {
+      addLog(F("MQTT: HA birth (online) -> re-publishing discovery & states"));
+      haDiscoveryPublished = false;
+      haDiscoveryInProgress = true;
+      haDiscoveryStep = 1;
+      deferredPublishStatFlags = true;
+      deferredPublishAllZones = true;
+    }
   }
 }
 
@@ -119,6 +163,11 @@ bool connectMqtt() {
     snprintf_P(logBuf, sizeof(logBuf), PSTR("MQTT connected to %s"), mqtt_server);
     addLog(logBuf);
     clientMqtt.subscribe("powermax/command");
+    if (ha_discovery_prefix[0] != '\0') {
+      char birthTopic[48];
+      snprintf_P(birthTopic, sizeof(birthTopic), PSTR("%s/status"), ha_discovery_prefix);
+      clientMqtt.subscribe(birthTopic);
+    }
     clientMqtt.publish(MQTT_AVAILABILITY_TOPIC, MQTT_LWT_ONLINE, true);
     mqttReconnectInterval = MQTT_RECONNECT_INITIAL_INTERVAL;
     mqttLastReconnectAttempt = 0;
@@ -224,7 +273,7 @@ void publishAlarmZone(int ix) {
     doc[F("sensorId")] = alarmZone.sensorId;
     doc[F("sensorType")] = alarmZone.sensorType;
     doc[F("sensorMake")] = alarmZone.sensorMake;
-    doc[F("device_class")] = getHADeviceClass(alarmZone.zoneType);
+    doc[F("device_class")] = getHADeviceClass(alarmZone);
     doc[F("enrolled")] = alarmZone.enrolled;
     doc[F("signalStrength")] = alarmZone.signalStrength;
     doc[F("lastEvent")] = (int)alarmZone.lastEvent;
@@ -237,6 +286,10 @@ void publishAlarmZone(int ix) {
     doc[F("stat_active")] = alarmZone.stat.active;
     doc[F("stat_tamper")] = alarmZone.stat.tamper;
 
+    if (doc.overflowed()) {
+      addLog(F("ERROR -> MQTT JSON doc overflow on powermax/zone"));
+      return;
+    }
     size_t n = serializeJson(doc, g_jsonOutBuf, sizeof(g_jsonOutBuf));
     if (n > 0 && n < sizeof(g_jsonOutBuf)) {
       if (!clientMqtt.publish("powermax/zone", g_jsonOutBuf, mqtt_retain)) {
@@ -362,8 +415,22 @@ void publishAlarmStateHA() {
   clientMqtt.publish(HA_ALARM_STATE_TOPIC, getHAAlarmState(), true);
 }
 
-const char* getHADeviceClass(unsigned char zoneType) {
-  (void)zoneType;
+const char* getHADeviceClass(const Zone& z) {
+  if (z.sensorType != nullptr) {
+    if (strcmp_P(z.sensorType, PSTR("Motion")) == 0)    return "motion";
+    if (strcmp_P(z.sensorType, PSTR("Smoke")) == 0)     return "smoke";
+    if (strcmp_P(z.sensorType, PSTR("Flood")) == 0)     return "moisture";
+    if (strcmp_P(z.sensorType, PSTR("Gas")) == 0)       return "gas";
+    if (strcmp_P(z.sensorType, PSTR("Vibration")) == 0 ||
+        strcmp_P(z.sensorType, PSTR("Shock")) == 0)     return "vibration";
+    if (strcmp_P(z.sensorType, PSTR("Magnet")) == 0) {
+      if (containsIgnoreCase_P(z.name, PSTR("window")) ||
+          containsIgnoreCase_P(z.name, PSTR("ventana"))) {
+        return "window";
+      }
+      return "door";
+    }
+  }
   return "door";
 }
 
@@ -377,20 +444,26 @@ void publishHADiscoveryAlarmPanel() {
   snprintf_P(uid, sizeof(uid), PSTR("%s_alarm"), mqtt_client);
   snprintf_P(topic, sizeof(topic), PSTR("%s/alarm_control_panel/%s/alarm/config"), ha_discovery_prefix, mqtt_client);
 
-  doc[F("name")] = F("PowerMax");
+  // HA has_entity_name convention: null name uses the device name ("PowerMax Alarm")
+  doc[F("name")] = (const char*)nullptr;
   doc[F("unique_id")] = uid;
-  doc[F("object_id")] = F("powermax_alarm");
+  doc[F("default_entity_id")] = F("alarm_control_panel.powermax_alarm");
   doc[F("state_topic")] = F(HA_ALARM_STATE_TOPIC);
   doc[F("command_topic")] = F("powermax/command");
   doc[F("payload_arm_home")] = F("ARMHOME");
   doc[F("payload_arm_away")] = F("ARMAWAY");
   doc[F("payload_disarm")] = F("DISARM");
-  if (ha_code[0] != '\0') {
+  JsonArray sf = doc.createNestedArray(F("supported_features"));
+  sf.add(F("arm_home"));
+  sf.add(F("arm_away"));
+  bool hasCode = (ha_code[0] != '\0');
+  if (hasCode) {
     doc[F("code")] = ha_code;
   }
-  doc[F("code_arm_required")] = true;
-  doc[F("code_disarm_required")] = true;
+  doc[F("code_arm_required")] = hasCode;
+  doc[F("code_disarm_required")] = hasCode;
   addHAAvailability(doc);
+  addHAOrigin(doc);
   addHADeviceBlock(doc.createNestedObject(F("device")));
 
   if (!publishJsonDoc(topic, doc, true)) {
@@ -402,11 +475,12 @@ __attribute__((noinline)) static void publishHADiagEntity(
     const char* component,
     const char* idSuffix,
     const __FlashStringHelper* name,
-    const __FlashStringHelper* objId,
+    const __FlashStringHelper* defaultEntityId,
     const __FlashStringHelper* stateTopic,
     const __FlashStringHelper* valueTemplate,
     const __FlashStringHelper* unit,
     const __FlashStringHelper* devClass,
+    const __FlashStringHelper* stateClass,
     const __FlashStringHelper* icon,
     bool isBinary,
     bool isDiag,
@@ -421,7 +495,7 @@ __attribute__((noinline)) static void publishHADiagEntity(
 
   doc[F("name")] = name;
   doc[F("unique_id")] = uid;
-  doc[F("object_id")] = objId;
+  doc[F("default_entity_id")] = defaultEntityId;
   doc[F("state_topic")] = stateTopic;
   doc[F("value_template")] = valueTemplate;
   if (isBinary) {
@@ -430,11 +504,13 @@ __attribute__((noinline)) static void publishHADiagEntity(
   }
   if (unit) doc[F("unit_of_measurement")] = unit;
   if (devClass) doc[F("device_class")] = devClass;
+  if (stateClass) doc[F("state_class")] = stateClass;
   if (icon) doc[F("icon")] = icon;
   if (isDiag) doc[F("entity_category")] = F("diagnostic");
   if (enabledDefault == 0) doc[F("enabled_by_default")] = false;
   else if (enabledDefault == 1) doc[F("enabled_by_default")] = true;
   addHAAvailability(doc);
+  addHAOrigin(doc);
   addHADeviceBlock(doc.createNestedObject(F("device")));
   publishJsonDoc(topic, doc, true);
 }
@@ -442,24 +518,24 @@ __attribute__((noinline)) static void publishHADiagEntity(
 void publishHADiscoveryDiagnostics() {
   if (!isMqttConnected()) return;
 
-  publishHADiagEntity("sensor", "wifi_rssi", F("PowerMax WiFi Signal"), F("powermax_wifi_rssi"),
+  publishHADiagEntity("sensor", "wifi_rssi", F("WiFi Signal"), F("sensor.powermax_wifi_rssi"),
                       F("powermax/stat"), F("{{ value_json.wifiRSSI }}"), F("dBm"),
-                      F("signal_strength"), nullptr, false, true, 0);
-  publishHADiagEntity("sensor", "uptime", F("PowerMax Uptime"), F("powermax_uptime"),
+                      F("signal_strength"), F("measurement"), nullptr, false, true, 0);
+  publishHADiagEntity("sensor", "uptime", F("Uptime"), F("sensor.powermax_uptime"),
                       F("powermax/stat"), F("{{ value_json.uptime }}"), F("s"),
-                      F("duration"), nullptr, false, true, 0);
-  publishHADiagEntity("sensor", "lastcom", F("PowerMax Last Comm"), F("powermax_last_comm"),
+                      F("duration"), nullptr, nullptr, false, true, 0);
+  publishHADiagEntity("sensor", "lastcom", F("Last Comm"), F("sensor.powermax_last_comm"),
                       F("powermax/stat"), F("{{ value_json.lastCom }}"), F("s"),
-                      nullptr, nullptr, false, true, 0);
-  publishHADiagEntity("binary_sensor", "trouble", F("PowerMax Trouble"), F("powermax_trouble"),
+                      F("duration"), nullptr, nullptr, false, true, 0);
+  publishHADiagEntity("binary_sensor", "trouble", F("Trouble"), F("binary_sensor.powermax_trouble"),
                       F("powermax/flags"), F("{{ 'ON' if value_json.flags_trouble else 'OFF' }}"), nullptr,
-                      F("problem"), nullptr, true, true, -1);
-  publishHADiagEntity("binary_sensor", "not_ready", F("PowerMax Not Ready"), F("powermax_not_ready"),
+                      F("problem"), nullptr, nullptr, true, true, -1);
+  publishHADiagEntity("binary_sensor", "not_ready", F("Not Ready"), F("binary_sensor.powermax_not_ready"),
                       F("powermax/stat"), F("{{ 'ON' if value_json.stat_str == 'Not Ready' else 'OFF' }}"), nullptr,
-                      F("problem"), nullptr, true, false, -1);
-  publishHADiagEntity("sensor", "panel_status", F("PowerMax Status"), F("powermax_panel_status"),
+                      F("problem"), nullptr, nullptr, true, false, -1);
+  publishHADiagEntity("sensor", "panel_status", F("Status"), F("sensor.powermax_panel_status"),
                       F("powermax/stat"), F("{{ value_json.stat_str }}"), nullptr,
-                      nullptr, F("mdi:shield-home"), false, false, -1);
+                      nullptr, nullptr, F("mdi:shield-home"), false, false, -1);
 }
 
 __attribute__((noinline)) static void publishHAZoneBinary(
@@ -472,22 +548,22 @@ __attribute__((noinline)) static void publishHAZoneBinary(
     const char* devClass,
     bool isDiag) {
   char uid[64];
-  char objId[40];
+  char defEntId[56];
   char topic[104];
   g_jsonDoc.clear();
   JsonDocument& doc = g_jsonDoc;
 
   snprintf_P(uid, sizeof(uid), PSTR("%s_zone%d_%s"), mqtt_client, ix, idSuffix);
   if (objSuffix[0] != '\0') {
-    snprintf_P(objId, sizeof(objId), PSTR("powermax_zone%d_%s"), ix, objSuffix);
+    snprintf_P(defEntId, sizeof(defEntId), PSTR("binary_sensor.powermax_zone%d_%s"), ix, objSuffix);
   } else {
-    snprintf_P(objId, sizeof(objId), PSTR("powermax_zone%d"), ix);
+    snprintf_P(defEntId, sizeof(defEntId), PSTR("binary_sensor.powermax_zone%d"), ix);
   }
   snprintf_P(topic, sizeof(topic), PSTR("%s/binary_sensor/%s/zone%d_%s/config"), ha_discovery_prefix, mqtt_client, ix, idSuffix);
 
   doc[F("name")] = name;
   doc[F("unique_id")] = uid;
-  doc[F("object_id")] = objId;
+  doc[F("default_entity_id")] = defEntId;
   doc[F("state_topic")] = zoneTopic;
   doc[F("value_template")] = valueTemplate;
   doc[F("payload_on")] = F("ON");
@@ -498,6 +574,7 @@ __attribute__((noinline)) static void publishHAZoneBinary(
     doc[F("enabled_by_default")] = true;
   }
   addHAAvailability(doc);
+  addHAOrigin(doc);
   addHADeviceBlock(doc.createNestedObject(F("device")));
   publishJsonDoc(topic, doc, true);
 }
@@ -521,7 +598,7 @@ void publishHADiscoveryZone(int ix) {
 
   publishHAZoneBinary(ix, zoneTopic, zoneName, "state", "",
                       F("{{ 'ON' if value_json.stat_doorOpen or (value_json.lastEvent == 5 and value_json.lastEventTimeAgo | int <= 120) else 'OFF' }}"),
-                      getHADeviceClass(alarmZone.zoneType), false);
+                      getHADeviceClass(alarmZone), false);
 
   snprintf_P(nameBuf, sizeof(nameBuf), PSTR("%s Battery"), zoneName);
   publishHAZoneBinary(ix, zoneTopic, nameBuf, "battery", "battery",

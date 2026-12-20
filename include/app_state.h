@@ -1,5 +1,5 @@
 /*
- * PowerMaxEsp8266 (PlatformIO v2.1.0-pio)
+ * PowerMaxEsp8266 (PlatformIO v2.1.1)
  * Author: EA4GKQ (ÁNGEL)
  * Co-author: GROK
  * Rebuild & adaptation date: 2026-12-20
@@ -62,7 +62,7 @@ extern ESP8266WebServer server;
 extern WiFiClient wifiClientMQTT;
 extern PubSubClient clientMqtt;
 extern char g_jsonOutBuf[MQTT_PACKET_BUFFER_SIZE];
-extern StaticJsonDocument<768> g_jsonDoc;
+extern StaticJsonDocument<1536> g_jsonDoc;
 
 // Configuration state (persisted in /config.json on LittleFS)
 extern char mqtt_server[40];
@@ -128,7 +128,7 @@ void publishAlarmStarted(unsigned char alarmType, const char* alarmTypeStr, unsi
 void publishAlarmCancelled(unsigned char whoDisarmed, const char* whoDisarmedStr);
 const char* getHAAlarmState();
 void publishAlarmStateHA();
-const char* getHADeviceClass(unsigned char zoneType);
+const char* getHADeviceClass(const Zone& z);
 void publishHADiscoveryAlarmPanel();
 void publishHADiscoveryDiagnostics();
 void publishHADiscoveryZone(int ix);

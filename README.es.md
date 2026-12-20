@@ -324,6 +324,12 @@ La interfaz web incluye **8 idiomas completos** compilados en un único paquete 
 
 ---
 
+## ⭐ Apoya el proyecto
+
+Si PowerMaxEsp8266 V2 te ha sido útil o le ha dado una segunda vida a tu alarma Visonic, por favor **[dale una ⭐ estrella al repositorio en GitHub](https://github.com/ayasystems/PowerMaxEsp8266-V2)**. No cuesta nada, es un solo clic y es la mejor forma de agradecer el trabajo y ayudar a que otros descubran el proyecto. 🙏
+
+---
+
 ## 🙏 Créditos y licencia
 
 - **Autor:** **EA4GKQ (ÁNGEL)**

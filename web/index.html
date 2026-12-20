@@ -1,5 +1,5 @@
 <!--
-  PowerMaxEsp8266 (PlatformIO v2.1.0-pio) - Web Dashboard
+  PowerMaxEsp8266 (PlatformIO v2.1.1) - Web Dashboard
   Author: EA4GKQ (ÁNGEL)
   Co-author: GROK
   Rebuild & adaptation date: 2026-12-20
@@ -164,6 +164,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
   .g2,.g3,.g4,.kv-list,.actions{grid-template-columns:1fr}
   nav button{padding:8px 11px;font-size:.8rem}
 }
+.site-foot{margin-top:22px;padding:14px 8px 4px;border-top:1px solid rgba(148,163,184,.18);text-align:center;font-size:.8rem;color:var(--muted);line-height:1.6}.site-foot a{color:inherit;font-weight:600;text-decoration:none}.site-foot a:hover{color:var(--text);text-decoration:underline}
 </style>
 </head>
 <body>
@@ -389,7 +390,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
     </div>
   </section>
 </div>
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast"><footer class="site-foot"><a href="https://github.com/ayasystems/PowerMaxEsp8266-V2" target="_blank" rel="noopener">GitHub · PowerMaxEsp8266-V2</a><br><span data-i18n="footer_star">Enjoying it? Give the repo a ⭐ Star as a thank-you!</span></footer>
+</div>
 
 <script>
 const I18N = /*__I18N_BUNDLE__*/{};
@@ -685,7 +687,7 @@ async function checkUpdates(){
   btn.disabled = true;
   box.className = 'upd-box show';
   box.textContent = t('upd_checking');
-  const curVer = String((lastSys && lastSys.fw_version) || '2.1.0').replace(/-.*$/,'');
+  const curVer = String((lastSys && lastSys.fw_version) || '2.1.1').replace(/-.*$/,'');
   try{
     const r = await fetch('https://api.github.com/repos/ayasystems/PowerMaxEsp8266-V2/releases/latest', {
       headers: {'Accept':'application/vnd.github+json'}, cache:'no-store'

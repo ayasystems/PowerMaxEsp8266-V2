@@ -113,5 +113,6 @@
   "upd_avail": "Dostępna nowa wersja: {t} (obecna v{v})",
   "upd_release_link": "Zobacz wydanie na GitHub",
   "upd_open_ota": "Otwórz Web OTA (/update)",
-  "upd_no_release": "Nie udało się połączyć z GitHub lub brak wydań."
+  "upd_no_release": "Nie udało się połączyć z GitHub lub brak wydań.",
+  "footer_star": "Podoba Ci się? Daj repozytorium ⭐ gwiazdkę w podziękowaniu!"
 }

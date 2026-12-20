@@ -1,5 +1,5 @@
 /*
- * PowerMaxEsp8266 (PlatformIO v2.1.0-pio)
+ * PowerMaxEsp8266 (PlatformIO v2.1.1)
  * Author: EA4GKQ (ÁNGEL)
  * Co-author: GROK
  * Rebuild & adaptation date: 2026-12-20

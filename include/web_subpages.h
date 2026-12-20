@@ -1,5 +1,5 @@
 /*
- * PowerMaxEsp8266 (PlatformIO v2.1.0-pio) - Unified V2 Subpages (PROGMEM)
+ * PowerMaxEsp8266 (PlatformIO v2.1.1) - Unified V2 Subpages (PROGMEM)
  * Author: EA4GKQ (ÁNGEL)
  * Co-author: GROK
  * Rebuild & adaptation date: 2026-12-20
@@ -35,6 +35,7 @@ body{
   background:radial-gradient(1200px 600px at 10% -10%,#172554 0%,transparent 55%),var(--bg);
   color:var(--text);min-height:100vh;line-height:1.45;-webkit-font-smoothing:antialiased;
 }
+.site-foot{margin-top:22px;padding:14px 8px 4px;border-top:1px solid rgba(148,163,184,.18);text-align:center;font-size:.8rem;color:var(--muted);line-height:1.6}.site-foot a{color:inherit;font-weight:600;text-decoration:none}.site-foot a:hover{color:var(--text);text-decoration:underline}
 .wrap{max-width:980px;margin:0 auto;padding:18px 16px 40px}
 header{
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
@@ -230,7 +231,8 @@ static const char V2_NAV_END[] PROGMEM = R"rawliteral(><svg class="ico" viewBox=
 )rawliteral";
 
 // Shared footer + auto-i18n script (reads pm_lang from localStorage, matches web/index.html)
-static const char V2_FOOT_END[] PROGMEM = R"rawliteral(</div>
+static const char V2_FOOT_END[] PROGMEM = R"rawliteral(<footer class="site-foot"><a href="https://github.com/ayasystems/PowerMaxEsp8266-V2" target="_blank" rel="noopener">GitHub · PowerMaxEsp8266-V2</a><br><span data-es="¿Te resulta útil? ¡Dale una ⭐ estrella al repo como agradecimiento!">Enjoying it? Give the repo a ⭐ Star as a thank-you!</span></footer>
+</div>
 <script>
 (function(){
   var l='en';

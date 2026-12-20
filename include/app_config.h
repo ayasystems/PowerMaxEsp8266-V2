@@ -1,5 +1,5 @@
 /*
- * PowerMaxEsp8266 (PlatformIO v2.1.0-pio)
+ * PowerMaxEsp8266 (PlatformIO v2.1.1)
  * Author: EA4GKQ (ÁNGEL)
  * Co-author: GROK
  * Rebuild & adaptation date: 2026-12-20
@@ -11,7 +11,7 @@
 #include <IPAddress.h>
 
 // Firmware version
-static constexpr const char* FW_VERSION = "2.1.0-pio";
+static constexpr const char* FW_VERSION = "2.1.1";
 
 // Telnet allows to see debug logs via network; also allows CONTROL if PM_ALLOW_CONTROL is defined
 #define PM_ENABLE_TELNET_ACCESS
@@ -26,8 +26,8 @@ static constexpr const char* FW_VERSION = "2.1.0-pio";
 //#define PM_ENABLE_LAN_BROADCAST
 #define PM_LAN_BROADCAST_PORT 23127
 
-// MQTT packet buffer size (matches -DMQTT_MAX_PACKET_SIZE=1024 and PubSubClient::setBufferSize)
-static constexpr size_t MQTT_PACKET_BUFFER_SIZE = 1024;
+// MQTT packet buffer size (matches -DMQTT_MAX_PACKET_SIZE=1280 and PubSubClient::setBufferSize)
+static constexpr size_t MQTT_PACKET_BUFFER_SIZE = 1280;
 static constexpr uint16_t MQTT_TCP_TIMEOUT_MS = 1500;
 
 // Fixed-size RAM ring buffers for panel events & trouble history (zero heap fragmentation)

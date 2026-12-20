@@ -324,6 +324,12 @@ The Web UI ships with **8 complete languages** compiled into a single compact gz
 
 ---
 
+## ⭐ Support the Project
+
+If PowerMaxEsp8266 V2 helped you or gave your Visonic alarm a second life, please **[give the repository a ⭐ Star on GitHub](https://github.com/ayasystems/PowerMaxEsp8266-V2)**. It costs nothing, takes one click, and is the best way to say thanks for the work and help others discover the project. 🙏
+
+---
+
 ## 🙏 Credits & License
 
 - **Author:** **EA4GKQ (ÁNGEL)**
