@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include "FixedSizeQueue.h"
 #include "MemoryMap.h"
+#include "zone_text.h"  // v2.1.3: decodificador de nombres de zona
 
 #define  MAX_BUFFER_SIZE 250
 #define  MAX_SEND_BUFFER_SIZE 15
@@ -284,6 +285,11 @@ public:
 
     static bool isBufferOK(const PlinkBuffer* commandBuffer);
     const char* getZoneName(unsigned char zoneId);
+
+    // v2.1.3: diagnóstico de la tabla de nombres de zona (solo nombres, sin otros datos de la EEPROM)
+    int readZoneNameTableEntry(int idx, unsigned char* out16);
+    const char* getPanelEprom() const { return m_cfg.eprom; }
+    const char* getPanelSoftware() const { return m_cfg.software; }
 
     bool isConfigParsed() const { return m_cfg.parsedOK; }
     unsigned int getEnrolledZoneCnt() const;

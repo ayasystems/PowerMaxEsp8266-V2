@@ -8,6 +8,20 @@ Comparison between the original repository (`ayasystems/PowerMaxEsp8266`, commit
 
 ---
 
+## [2.1.3] - 2026-12-30
+
+### Fixed
+- Zone names with special characters (Refs #1): some panels, such as the Swedish panel in the report, store letters such as å, ä and ö as control codes (0x01-0x06). Those bytes were emitted unescaped in the JSON of `/status`, Telnet and MQTT, so Home Assistant could not read the state. A shared decoder now converts the raw name to UTF-8 when it is emitted in `/status`, Telnet, MQTT state and discovery (Home Assistant and Domoticz mode), events, troubles and logs. Names stay stored raw (16 bytes), with no extra per-zone or per-event storage.
+- Swedish table: 0x02=å, 0x03=Ö, 0x04=ö, 0x06=ä. 0x01=Å and 0x05=Ä are included by inference and marked as such in the code.
+- Valid UTF-8 is passed through. Otherwise bytes 0xA0-0xFE are treated as Latin-1 (covers á é í ó ú ü ñ and capitals). Unknown controls, 0x7F and 0x80-0x9F become `?`. 0xFF ends the name. A multibyte character is never cut.
+- `writeQuotedStr` and `writeJsonEscaped` escape quotes, backslashes and control characters (`\u00XX`), so the JSON stays valid.
+
+### Added
+- **Panel language** setting on `/mqttconfig`, stored as `panel_lang` in `/config.json`: `auto` (default), `sv` (Swedish) or `generic` (Generic / Latin-1). In Auto the Swedish table is applied only when the full name table, including unassigned names, contains distinctive Swedish words. Older configs without the key stay on Auto. Saving the setting republishes discovery.
+- Diagnostic `GET /zonenames`: zone-name table in hex and decoded text, with model, EPROM, software and the active language. It shows zone names only.
+- Window detection on the decoded name, adding `fönster`, `vindue`, `vindu` and `fenster`.
+- Firmware version bumped to `2.1.3`.
+
 ## [2.1.2] - 2026-12-20
 
 ### Added

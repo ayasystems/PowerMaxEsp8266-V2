@@ -8,6 +8,20 @@ Comparativa entre el repositorio original (`ayasystems/PowerMaxEsp8266`, commit 
 
 ---
 
+## [2.1.3] - 2026-12-30
+
+### Corregido
+- Nombres de zona con caracteres especiales (Refs #1): algunas centrales, como la sueca del reporte, guardan letras como å, ä y ö en códigos de control (0x01-0x06). Esos bytes salían sin escapar en el JSON de `/status`, Telnet y MQTT, y Home Assistant no podía leer el estado. Ahora un decodificador común convierte el nombre crudo a UTF-8 al emitirlo en `/status`, Telnet, estado y discovery MQTT (Home Assistant y modo Domoticz), eventos, averías y logs. Los nombres siguen guardados en crudo (16 bytes), sin aumentar el almacenamiento por zona o evento.
+- Tabla sueca: 0x02=å, 0x03=Ö, 0x04=ö, 0x06=ä. 0x01=Å y 0x05=Ä se incluyen por inferencia y están marcados así en el código.
+- UTF-8 válido se deja igual. Si no lo es, los bytes 0xA0-0xFE se interpretan como Latin-1 (cubre á é í ó ú ü ñ y mayúsculas). Controles desconocidos, 0x7F y 0x80-0x9F pasan a `?`. 0xFF termina el nombre. Nunca se corta un carácter multibyte.
+- `writeQuotedStr` y `writeJsonEscaped` escapan comillas, barras invertidas y caracteres de control (`\u00XX`), de modo que el JSON sigue siendo válido.
+
+### Añadido
+- Ajuste **Idioma de la central** en `/mqttconfig`, guardado como `panel_lang` en `/config.json`: `auto` (por defecto), `sv` (sueco) o `generic` (genérico / Latin-1). En Auto la tabla sueca solo se aplica si la tabla completa de nombres, incluidos los no asignados, contiene palabras suecas distintivas. Las configuraciones antiguas sin la clave quedan en Auto. Guardar el ajuste vuelve a publicar el discovery.
+- Diagnóstico `GET /zonenames`: tabla de nombres de zona en hexadecimal y texto decodificado, con modelo, EPROM, software y el idioma activo. Solo muestra nombres de zona.
+- Detección de ventanas sobre el nombre decodificado, con `fönster`, `vindue`, `vindu` y `fenster`.
+- Versión de firmware actualizada a `2.1.3`.
+
 ## [2.1.2] - 2026-12-20
 
 ### Añadido

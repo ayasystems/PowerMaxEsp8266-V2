@@ -315,8 +315,11 @@ Activa la casilla opcional **Modo compatibilidad Domoticz** en `/mqttconfig` (de
 | `/wm` | `GET` | Lanza el portal cautivo WiFiManager bajo demanda |
 | `/update` | `GET` / `POST` | Actualización de firmware Web OTA |
 | `/reboot` | `GET` | Reinicia el ESP8266 |
+| `/zonenames` | `GET` | Diagnóstico: tabla completa de nombres de zona en hexadecimal y UTF-8 decodificado, con modelo, EPROM e idioma activo de la central |
 
 > 🛠️ **Consola Telnet de depuración (Puerto 23):** Conéctate mediante `telnet <IP-ESP> 23` para ver logs en vivo y ejecutar comandos de diagnóstico (escribe `?` para ayuda; se desconecta automáticamente tras 10 minutos de inactividad).
+
+**Idioma de la central (nombres de zona):** en `/mqttconfig` está el selector *Idioma de la central (nombres de zona)*, guardado como `panel_lang` en `/config.json`. `auto` (por defecto) aplica la tabla sueca de códigos de control solo si los nombres descargados parecen suecos; `sv` fuerza esa tabla; `generic` trata los bytes altos como Latin-1 y los controles desconocidos como `?`. Las configuraciones antiguas quedan en `auto`. Al guardar se vuelve a publicar el discovery MQTT. `GET /zonenames` muestra la tabla cruda de nombres para diagnóstico (solo nombres de zona).
 
 ---
 

@@ -114,6 +114,7 @@ bool saveConfigToFS() {
   sanitizeHaPrefix(ha_discovery_prefix);
   json[F("ha_discovery_prefix")] = ha_discovery_prefix;
   json[F("ha_domoticz_compat")] = ha_domoticz_compat;
+  json[F("panel_lang")] = zoneTextSettingKey(panel_lang);  // v2.1.3: idioma de la central
 
   File configFile = LittleFS.open("/config.json", "w");
   if (!configFile) {
@@ -203,6 +204,9 @@ void createFS() {
             sanitizeHaPrefix(ha_discovery_prefix);
           }
           ha_domoticz_compat = json[F("ha_domoticz_compat")] | false;
+          // v2.1.3: configuraciones antiguas sin panel_lang quedan en Auto
+          panel_lang = zoneTextParseSetting(json[F("panel_lang")] | "auto");
+          zoneTextSetSetting(panel_lang);
 
           logSanitizedConfig("LOAD");
         } else {

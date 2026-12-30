@@ -1038,7 +1038,9 @@ void trimRight(char* str)
     int len = strlen(str);
     while(len > 0)
     {
-        if(isspace(str[len-1]))
+        // v2.1.3: cast a unsigned char para ctype (seguro también con char con signo)
+        // if(isspace(str[len-1]))
+        if(isspace((unsigned char)str[len-1]))
         {
             str[len-1] = '\0';
         }
@@ -1131,6 +1133,8 @@ void PowerMaxAlarm::processSettings()
     { //Determine the zone names, including the custom ones.
         const unsigned char msg[] = VMSG_DL_ZONESTR;
         const int readCnt = readMemoryMap(msg, readBuff, sizeof(readBuff));
+        // v2.1.3: detección automática de central sueca sobre la tabla completa (incluidos nombres no asignados)
+        zoneTextDetectSwedish(readCnt > 0 ? readBuff : nullptr, readCnt);
         if(readCnt == 0)
         {
             DEBUG(LOG_WARNING,"ERROR: Failed to read zone names, possibly data not downloaded, or supplied buffer too small");
@@ -1471,13 +1475,16 @@ void PowerMaxAlarm::OnEventLog(const PlinkBuffer  * Buff)
 
     const unsigned char zoneId = Buff->buffer[9];
     const char* tpzone = this->getZoneName(zoneId);
+    char tpzoneUtf8[ZONE_NAME_UTF8_SIZE];  // v2.1.3: nombre decodificado a UTF-8 para el log
+    decodeZoneName(tpzone, tpzoneUtf8, sizeof(tpzoneUtf8));
 
     char logline[MAX_BUFFER_SIZE] = "";
     sprintf(logline,"event number:%d/%d at %d:%d:%d %d/%d/%d %s:%s",
         Buff->buffer[2],Buff->buffer[1],  // event number amoung number
         Buff->buffer[5],Buff->buffer[4],Buff->buffer[3],  //hh:mm:ss
         Buff->buffer[6],Buff->buffer[7],2000+Buff->buffer[8], //day/month/year
-        tpzone,       //zone
+        // tpzone,       //zone
+        tpzoneUtf8,   // v2.1.3: zone name decoded to UTF-8
         GetStrPmaxLogEvents(Buff->buffer[10])
     );  
     DEBUG(LOG_NOTICE,"event log:%s",logline);
@@ -1649,7 +1656,11 @@ void PowerMaxAlarm::OnStatusUpdatePanel(const PlinkBuffer  * Buff)
         //this information is delivered also by periodic updates, but here we get instant update:
         if  ( zoneId<MAX_ZONE_COUNT )
         {
-            DEBUG(LOG_INFO,"Zone-%d-event, (%s) %s", zoneId, this->getZoneName(zoneId), GetStrPmaxZoneEventTypes(Buff->buffer[6]));
+            // v2.1.3: nombre de zona decodificado a UTF-8 en el log de depuración
+            // DEBUG(LOG_INFO,"Zone-%d-event, (%s) %s", zoneId, this->getZoneName(zoneId), GetStrPmaxZoneEventTypes(Buff->buffer[6]));
+            char zoneNameUtf8[ZONE_NAME_UTF8_SIZE];
+            decodeZoneName(this->getZoneName(zoneId), zoneNameUtf8, sizeof(zoneNameUtf8));
+            DEBUG(LOG_INFO,"Zone-%d-event, (%s) %s", zoneId, zoneNameUtf8, GetStrPmaxZoneEventTypes(Buff->buffer[6]));
             this->zone[zoneId].lastEvent = eventType;
             this->zone[zoneId].lastEventTime = os_getCurrentTimeSec();
 
@@ -1987,6 +1998,23 @@ void PowerMaxAlarm::handlePacket(PlinkBuffer* commandBuffer) {
     DEBUG(LOG_DEBUG,"End of packet treatment");
 }
 
+// v2.1.3: lee una entrada de 16 bytes de la tabla de nombres de zona (página 0x19, 32 entradas).
+// Devuelve 0 si esa parte de la EEPROM aún no se ha descargado. No expone otros datos.
+int PowerMaxAlarm::readZoneNameTableEntry(int idx, unsigned char* out16)
+{
+    if(idx < 0 || idx >= 32 || out16 == NULL)
+    {
+        return 0;
+    }
+    const int offset = idx * 0x10;
+    unsigned char msg[] = VMSG_DL_ZONESTR;
+    msg[1] = (unsigned char)(offset & 0xFF);
+    msg[2] = (unsigned char)(0x19 + (offset >> 8));
+    msg[3] = 0x10;
+    msg[4] = 0x00;
+    return readMemoryMap(msg, out16, 16);
+}
+
 const char* PowerMaxAlarm::getZoneName(unsigned char zoneId)
 {
     if(zoneId < MAX_ZONE_COUNT &&
@@ -2083,7 +2111,11 @@ void Zone::DumpToJson(IOutput* outputStream)
 {
     outputStream->write("{");
     {
-        outputStream->writeJsonTag("zoneName", name);
+        // v2.1.3: emitir el nombre de zona decodificado a UTF-8 (/status y Telnet "j")
+        // outputStream->writeJsonTag("zoneName", name);
+        char nameUtf8[ZONE_NAME_UTF8_SIZE];
+        decodeZoneName(name, nameUtf8, sizeof(nameUtf8));
+        outputStream->writeJsonTag("zoneName", nameUtf8);
         outputStream->writeJsonTag("zoneType", zoneType);
         outputStream->writeJsonTag("zoneTypeStr", zoneTypeStr);
         outputStream->writeJsonTag("zoneChime", (int)zoneChime);
@@ -2111,7 +2143,34 @@ void Zone::DumpToJson(IOutput* outputStream)
 void IOutput::writeQuotedStr(const char* str)
 {
     write("\"");
-    write(str); //todo: escape
+    // v2.1.3: escapar comillas, barras invertidas y controles para que el JSON sea siempre válido
+    // write(str); //todo: escape
+    if(str)
+    {
+        char one[2] = {0, 0};
+        char esc[7];
+        for(const unsigned char* p = (const unsigned char*)str; *p; ++p)
+        {
+            unsigned char c = *p;
+            if(c == '"' || c == '\\')
+            {
+                one[0] = '\\';
+                write(one);
+                one[0] = (char)c;
+                write(one);
+            }
+            else if(c < 0x20)
+            {
+                sprintf(esc, "\\u%04X", c);
+                write(esc);
+            }
+            else
+            {
+                one[0] = (char)c;
+                write(one);
+            }
+        }
+    }
     write("\"");
 }
 

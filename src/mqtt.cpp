@@ -279,7 +279,11 @@ void publishAlarmZone(int ix) {
 
     doc[F("client")] = mqtt_client;
     doc[F("zoneId")] = ix;
-    doc[F("zoneName")] = alarmZone.name;
+    // v2.1.3: nombre de zona decodificado a UTF-8 (issue #1)
+    // doc[F("zoneName")] = alarmZone.name;
+    char zoneNameUtf8[ZONE_NAME_UTF8_SIZE];
+    decodeZoneName(alarmZone.name, zoneNameUtf8, sizeof(zoneNameUtf8));
+    doc[F("zoneName")] = zoneNameUtf8;
     doc[F("zoneType")] = alarmZone.zoneType;
     doc[F("zoneTypeStr")] = alarmZone.zoneTypeStr;
     doc[F("sensorId")] = alarmZone.sensorId;
@@ -450,8 +454,17 @@ const char* getHADeviceClass(const Zone& z) {
         strcmp_P(z.sensorType, PSTR("Shock")) == 0)     return "vibration";
     if (strcmp_P(z.sensorType, PSTR("Magnet")) == 0) {
       if (ha_domoticz_compat) return "door"; // Domoticz maps only door/motion
-      if (containsIgnoreCase_P(z.name, PSTR("window")) ||
-          containsIgnoreCase_P(z.name, PSTR("ventana"))) {
+      // v2.1.3: detección de ventana sobre el nombre decodificado, con palabras nórdicas y alemana
+      // if (containsIgnoreCase_P(z.name, PSTR("window")) ||
+      //     containsIgnoreCase_P(z.name, PSTR("ventana"))) {
+      char decodedName[ZONE_NAME_UTF8_SIZE];
+      decodeZoneName(z.name, decodedName, sizeof(decodedName));
+      if (containsIgnoreCase_P(decodedName, PSTR("window")) ||
+          containsIgnoreCase_P(decodedName, PSTR("ventana")) ||
+          containsIgnoreCase_P(decodedName, PSTR("fönster")) ||
+          containsIgnoreCase_P(decodedName, PSTR("vindue")) ||
+          containsIgnoreCase_P(decodedName, PSTR("vindu")) ||
+          containsIgnoreCase_P(decodedName, PSTR("fenster"))) {
         return "window";
       }
       return "door";
@@ -714,7 +727,10 @@ void publishHADiscoveryZone(int ix) {
 
   snprintf_P(zoneTopic, sizeof(zoneTopic), PSTR("powermax/zone%d"), ix);
   if (alarmZone.name && alarmZone.name[0] != '\0') {
-    strlcpy(zoneName, alarmZone.name, sizeof(zoneName));
+    // v2.1.3: nombre visible de discovery decodificado a UTF-8; ids y topics siguen basados en el número de zona
+    // strlcpy(zoneName, alarmZone.name, sizeof(zoneName));
+    decodeZoneName(alarmZone.name, zoneName, sizeof(zoneName));
+    if (zoneName[0] == '\0') snprintf_P(zoneName, sizeof(zoneName), PSTR("Zone %d"), ix);
   } else {
     snprintf_P(zoneName, sizeof(zoneName), PSTR("Zone %d"), ix);
   }

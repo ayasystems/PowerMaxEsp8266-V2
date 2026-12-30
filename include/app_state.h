@@ -74,6 +74,8 @@ extern bool mqtt_retain;
 extern char ha_code[10];
 extern char ha_discovery_prefix[33];
 extern bool ha_domoticz_compat;
+// v2.1.3: idioma de la central para decodificar nombres de zona (PANEL_LANG_*)
+extern uint8_t panel_lang;
 void sanitizeHaPrefix(char* p);
 extern bool shouldSaveConfig;
 

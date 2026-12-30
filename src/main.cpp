@@ -65,6 +65,7 @@ bool mqtt_retain = true;
 char ha_code[10] = "";
 char ha_discovery_prefix[33] = HA_DISCOVERY_PREFIX;
 bool ha_domoticz_compat = false;
+uint8_t panel_lang = PANEL_LANG_AUTO;  // v2.1.3: "Idioma de la central", por defecto Auto
 
 // Trim spaces and '/' at both ends; reject MQTT wildcards (fallback to default).
 void sanitizeHaPrefix(char* p) {
@@ -317,6 +318,8 @@ void MyPowerMax::OnStatusChange(const PlinkBuffer* Buff) {
   const char* srcStr = (srcCode >= 1 && srcCode < MAX_ZONE_COUNT && PowerMaxAlarm::zone[srcCode].enrolled)
                          ? this->getZoneName(srcCode)
                          : this->GetStrPmaxEventSource(srcCode);
+  char srcUtf8[ZONE_NAME_UTF8_SIZE];  // v2.1.3: copia decodificada solo para el log
+  decodeZoneName(srcStr, srcUtf8, sizeof(srcUtf8));
   const char* evStr = this->GetStrPmaxLogEvents(evCode);
 
   switch (evCode) {
@@ -336,7 +339,9 @@ void MyPowerMax::OnStatusChange(const PlinkBuffer* Buff) {
       addLog(F("Event Alarm: Disarm"));
       break;
     default:
-      addLog("Event (" + String(srcStr) + "): " + String(evStr));
+      // v2.1.3: log con el nombre decodificado
+      // addLog("Event (" + String(srcStr) + "): " + String(evStr));
+      addLog("Event (" + String(srcUtf8) + "): " + String(evStr));
       break;
   }
 
@@ -387,6 +392,8 @@ void MyPowerMax::OnStatusUpdatePanel(const PlinkBuffer* Buff) {
     const unsigned char zoneId = Buff->buffer[5];
     ZoneEvent eventType = (ZoneEvent)Buff->buffer[6];
     const char* zName = (zoneId > 0 && zoneId < MAX_ZONE_COUNT) ? this->getZoneName(zoneId) : "System";
+    char zNameUtf8[ZONE_NAME_UTF8_SIZE];  // v2.1.3: copia decodificada solo para el log
+    decodeZoneName(zName, zNameUtf8, sizeof(zNameUtf8));
     const char* evStr = this->GetStrPmaxZoneEventTypes(eventType);
 
     if (zoneId < MAX_ZONE_COUNT) {
@@ -401,7 +408,9 @@ void MyPowerMax::OnStatusUpdatePanel(const PlinkBuffer* Buff) {
       recordTroubleEvent(zoneId, zName, eventType, evStr);
     }
 
-    addLog("Zone " + String(zoneId) + " (" + String(zName) + "): " + String(evStr));
+    // v2.1.3: log con el nombre decodificado; el historial de averías guarda el nombre crudo
+    // addLog("Zone " + String(zoneId) + " (" + String(zName) + "): " + String(evStr));
+    addLog("Zone " + String(zoneId) + " (" + String(zNameUtf8) + "): " + String(evStr));
     if (zoneId > 0 && zoneId < MAX_ZONE_COUNT) {
       deferredPublishSingleZone = zoneId;
     }
@@ -473,6 +482,11 @@ static void writeJsonEscaped(Print& c, const char* s) {
         c.write(ch);
       } else if ((unsigned char)ch >= 0x20) {
         c.write(ch);
+      } else {
+        // v2.1.3: los controles restantes se escapan como \u00XX en vez de perderse
+        char esc[7];
+        snprintf_P(esc, sizeof(esc), PSTR("\\u%04X"), (unsigned)(unsigned char)ch);
+        c.print(esc);
       }
     }
   }
@@ -548,6 +562,9 @@ static void handleSysInfo() {
   doc[F("mqtt_retain")] = mqtt_retain;
   doc[F("ha_discovery_prefix")] = ha_discovery_prefix;
   doc[F("ha_domoticz_compat")] = ha_domoticz_compat;
+  doc[F("panel_lang")] = zoneTextSettingKey(panel_lang);  // v2.1.3
+  doc[F("panel_lang_swedish_detected")] = zoneTextSwedishDetected();
+  doc[F("panel_lang_active")] = zoneTextUseSwedishTable() ? "sv" : "generic";
   doc[F("esp_core")] = coreStr;
   doc[F("esp_sdk")] = ESP.getSdkVersion();
   doc[F("mqtt_max_packet_size")] = (int)clientMqtt.getBufferSize();
@@ -590,7 +607,11 @@ static void forEachActiveTrouble(F emitTrouble) {
     int zid = pm.getAlarmTrippedZones(i);
     if (zid <= 0) break;
     copyPstr(title, PSTR("Zona disparada"), sizeof(title));
-    snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s) disparada durante la última alarma"), zid, pm.getZoneName((unsigned char)zid));
+    // v2.1.3: nombre de zona decodificado en el detalle de averías
+    // snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s) disparada durante la última alarma"), zid, pm.getZoneName((unsigned char)zid));
+    char znUtf8[ZONE_NAME_UTF8_SIZE];
+    decodeZoneName(pm.getZoneName((unsigned char)zid), znUtf8, sizeof(znUtf8));
+    snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s) disparada durante la última alarma"), zid, znUtf8);
     emitTrouble("TRIPPED", "error", title, detail);
   }
 
@@ -600,17 +621,29 @@ static void forEachActiveTrouble(F emitTrouble) {
     if (!z.enrolled) continue;
     if (z.stat.lowBattery) {
       copyPstr(title, PSTR("Batería baja en sensor"), sizeof(title));
-      snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, z.name);
+      // v2.1.3: nombre de zona decodificado
+      // snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, z.name);
+      char znUtf8[ZONE_NAME_UTF8_SIZE];
+      decodeZoneName(z.name, znUtf8, sizeof(znUtf8));
+      snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, znUtf8);
       emitTrouble("LOW_BAT", "warning", title, detail);
     }
     if (z.stat.tamper) {
       copyPstr(title, PSTR("Sabotaje (Tamper) en sensor"), sizeof(title));
-      snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, z.name);
+      // v2.1.3: nombre de zona decodificado
+      // snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, z.name);
+      char znUtf8[ZONE_NAME_UTF8_SIZE];
+      decodeZoneName(z.name, znUtf8, sizeof(znUtf8));
+      snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, znUtf8);
       emitTrouble("TAMPER", "error", title, detail);
     }
     if (z.stat.bypased) {
       copyPstr(title, PSTR("Zona en bypass"), sizeof(title));
-      snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, z.name);
+      // v2.1.3: nombre de zona decodificado
+      // snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, z.name);
+      char znUtf8[ZONE_NAME_UTF8_SIZE];
+      decodeZoneName(z.name, znUtf8, sizeof(znUtf8));
+      snprintf_P(detail, sizeof(detail), PSTR("Zona %d (%s)"), ix, znUtf8);
       emitTrouble("BYPASS", "warning", title, detail);
     }
   }
@@ -662,7 +695,11 @@ static void handleEvents() {
     client.print(F(",\"zone_id\":"));
     client.print(e.zoneId);
     client.print(F(",\"zone\":"));
-    writeJsonEscaped(client, e.zoneName);
+    // v2.1.3: el historial guarda el nombre crudo; se decodifica al emitir
+    // writeJsonEscaped(client, e.zoneName);
+    char histUtf8[ZONE_NAME_UTF8_SIZE];
+    decodeZoneName(e.zoneName, histUtf8, sizeof(histUtf8));
+    writeJsonEscaped(client, histUtf8);
     client.print(F(",\"event\":"));
     writeJsonEscaped(client, e.eventStr);
     client.write('}');
@@ -681,7 +718,11 @@ static void handleEvents() {
     client.print(F(",\"time\":"));
     writeJsonEscaped(client, e.timeStr);
     client.print(F(",\"source\":"));
-    writeJsonEscaped(client, e.source);
+    // v2.1.3: el registro de eventos guarda el nombre crudo; se decodifica al emitir
+    // writeJsonEscaped(client, e.source);
+    char srcUtf8[ZONE_NAME_UTF8_SIZE];
+    decodeZoneName(e.source, srcUtf8, sizeof(srcUtf8));
+    writeJsonEscaped(client, srcUtf8);
     client.print(F(",\"event\":"));
     writeJsonEscaped(client, e.eventStr);
     client.write('}');
@@ -977,6 +1018,54 @@ static void handleNotFound() {
   server.send(404, "text/plain", "Not found");
 }
 
+// v2.1.3: diagnóstico de la tabla de nombres de zona (issue #1).
+// Muestra solo los nombres (hex + texto decodificado), el modelo y la EPROM.
+// No expone teléfonos, códigos ni otros datos de la EEPROM. Misma exposición que el resto de la web.
+static void handleZoneNamesDiag() {
+  server.sendHeader(F("Cache-Control"), F("no-cache"));
+  server.sendHeader(F("Connection"), F("close"));
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, F("text/plain; charset=utf-8"), F(""));
+
+  char line[128];
+  const int ptype = pm.getPanelType();
+  snprintf_P(line, sizeof(line), PSTR("PowerMaxEsp8266-V2 %s\nPanel: %s (type %d, model %d)\nEPROM: %s\nSoftware: %s\n"),
+             FW_VERSION,
+             ptype >= 0 ? pm.GetStrPmaxPanelType(ptype) : "unknown",
+             ptype, pm.getModelType(),
+             pm.getPanelEprom()[0] ? pm.getPanelEprom() : "-",
+             pm.getPanelSoftware()[0] ? pm.getPanelSoftware() : "-");
+  server.sendContent(line);
+  snprintf_P(line, sizeof(line), PSTR("panel_lang: %s\nswedish_detected: %s\nactive_table: %s\nconfig_parsed: %s\n\n"),
+             zoneTextSettingKey(panel_lang),
+             zoneTextSwedishDetected() ? "yes" : "no",
+             zoneTextUseSwedishTable() ? "swedish" : "generic",
+             pm.isConfigParsed() ? "yes" : "no");
+  server.sendContent(line);
+  server.sendContent(F("idx  hex                                              | decoded\n"));
+
+  unsigned char entry[16];
+  char decoded[ZONE_NAME_UTF8_SIZE];
+  int shown = 0;
+  for (int i = 0; i < 32; i++) {
+    memset(entry, 0, sizeof(entry));
+    if (pm.readZoneNameTableEntry(i, entry) != 16) continue;
+    shown++;
+    int n = snprintf_P(line, sizeof(line), PSTR("%02d   "), i);
+    for (int b = 0; b < 16; b++) {
+      n += snprintf_P(line + n, sizeof(line) - n, PSTR("%02X "), entry[b]);
+    }
+    decodeZoneName((const char*)entry, decoded, sizeof(decoded));
+    server.sendContent(line);
+    server.sendContent(F("| "));
+    server.sendContent(decoded);
+    server.sendContent(F("\n"));
+    yield();
+  }
+  if (shown == 0) server.sendContent(F("(zone name table not downloaded yet)\n"));
+  server.sendContent(F(""));
+}
+
 static void handleMqttConfig() {
   sendV2SubpageStart(V2_TAB_MQTT, F("MQTT Configuration"), F("Broker & Home Assistant settings"), F("Ajustes del broker MQTT y Home Assistant"));
 
@@ -1056,6 +1145,32 @@ static void handleMqttConfig() {
   if (ha_domoticz_compat) server.sendContent(F(" checked"));
   server.sendContent(F("><span class=\"sw-trk\"></span></span>\n"
                        "      </label>\n"));
+  // v2.1.3: selector "Idioma de la central" para decodificar nombres de zona (issue #1)
+  server.sendContent(F("      <div class=\"field\" style=\"margin-top:14px\">\n"
+                       "        <label for=\"panelLang\" data-es=\"Idioma de la central (nombres de zona)\">Panel language (zone names)</label>\n"
+                       "        <select id=\"panelLang\" name=\"panel_lang\">\n"));
+  {
+    const char* keys[3] = {"auto", "sv", "generic"};
+    const __FlashStringHelper* labels[3] = {
+      F("<span data-es=\"Automático (detecta centrales suecas)\">Auto (detects Swedish panels)</span>"),
+      F("<span data-es=\"Sueco\">Swedish</span>"),
+      F("<span data-es=\"Genérico / Latin-1\">Generic / Latin-1</span>")
+    };
+    for (int i = 0; i < 3; i++) {
+      server.sendContent(F("          <option value=\""));
+      server.sendContent(keys[i]);
+      server.sendContent(F("\""));
+      if (panel_lang == (uint8_t)i) server.sendContent(F(" selected"));
+      server.sendContent(F(">"));
+      server.sendContent(labels[i]);
+      server.sendContent(F("</option>\n"));
+    }
+  }
+  server.sendContent(F("        </select>\n"
+                       "        <small data-es=\"Auto aplica la tabla sueca solo si los nombres de la central parecen suecos.\">Auto applies the Swedish table only if the panel names look Swedish.</small>\n"
+                       "        <small><a href=\"/zonenames\" data-es=\"Ver tabla de nombres en hexadecimal\">View zone-name table in hex</a></small>\n"
+                       "      </div>\n"));
+
   server.sendContent(F("      <label class=\"toggle-row\">\n"
                        "        <div>\n"
                        "          <strong data-es=\"Retener mensajes MQTT (retain)\">Retain MQTT messages</strong>\n"
@@ -1265,6 +1380,11 @@ static void handleMqttConfigSave() {
     sanitizeHaPrefix(ha_discovery_prefix);
   }
   ha_domoticz_compat = server.hasArg("ha_domoticz_compat");
+  // v2.1.3: idioma de la central; si cambia se vuelve a publicar el discovery
+  if (server.hasArg("panel_lang")) {
+    panel_lang = zoneTextParseSetting(server.arg("panel_lang").c_str());
+    zoneTextSetSetting(panel_lang);
+  }
   haDiscoveryPublished = false;
   haDiscoveryInProgress = false;
   haDiscoveryStep = 0;
@@ -1542,6 +1662,7 @@ void setup(void) {
 
   server.on("/mqttconfig", HTTP_GET, handleMqttConfig);
   server.on("/mqttconfig/save", HTTP_POST, handleMqttConfigSave);
+  server.on("/zonenames", HTTP_GET, handleZoneNamesDiag);  // v2.1.3: diagnóstico de nombres de zona
 
   server.on("/log", handleLog);
   server.on("/inline", []() {

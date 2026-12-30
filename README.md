@@ -315,8 +315,11 @@ Enable the optional **Domoticz compatibility mode** checkbox in `/mqttconfig` (d
 | `/wm` | `GET` | Starts the WiFiManager captive portal on demand |
 | `/update` | `GET` / `POST` | Web OTA firmware upload |
 | `/reboot` | `GET` | Reboots the ESP8266 |
+| `/zonenames` | `GET` | Diagnostic: full zone-name table in hex and decoded UTF-8, plus panel model, EPROM and active panel language |
 
 > 🛠️ **Telnet Debug Console (Port 23):** Connect via `telnet <ESP-IP> 23` for live logs and interactive diagnostic commands (type `?` for help; auto-disconnects after 10 minutes of inactivity).
+
+**Panel language (zone names):** `/mqttconfig` has a *Panel language (zone names)* selector, stored as `panel_lang` in `/config.json`. `auto` (default) applies the Swedish control-code table only when the downloaded names look Swedish; `sv` forces that table; `generic` treats high bytes as Latin-1 and unknown control codes as `?`. Older configs load as `auto`. Saving republishes MQTT discovery. `GET /zonenames` shows the raw name table for diagnosis (zone names only).
 
 ---
 

@@ -1,5 +1,5 @@
 <!--
-  PowerMaxEsp8266 (PlatformIO v2.1.2) - Web Dashboard
+  PowerMaxEsp8266 (PlatformIO v2.1.3) - Web Dashboard
   Author: EA4GKQ (ÁNGEL)
   Co-author: GROK
   Rebuild & adaptation date: 2026-12-20
@@ -699,7 +699,7 @@ function cmpSemver(a, b){
 const UPD_URL='https://api.github.com/repos/ayasystems/PowerMaxEsp8266-V2/releases/latest';
 const UPD_TTL=86400000;
 let updInfo=null, autoUpdDone=false;
-function curFwVer(){ return String((lastSys && lastSys.fw_version) || '2.1.2').replace(/-.*$/,''); }
+function curFwVer(){ return String((lastSys && lastSys.fw_version) || '2.1.3').replace(/-.*$/,''); }
 async function fetchRelease(timeoutMs){
   const ctl = (typeof AbortController!=='undefined') ? new AbortController() : null;
   const tm = ctl ? setTimeout(()=>ctl.abort(), timeoutMs||10000) : 0;
